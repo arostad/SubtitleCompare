@@ -9,7 +9,7 @@ public partial class KeyWindow : Window
         InitializeComponent();
     }
 
-    private void OnSourceInitialized(object? sender, EventArgs e) => Theme.ApplyCaption(this);
+    private void OnSourceInitialized(object? sender, EventArgs e) => Theme.AttachCaption(this);
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
 }

@@ -7,8 +7,8 @@ public class MaximizedFrameTests
     [Fact]
     public void Border_color_is_none_only_while_maximized()
     {
-        Assert.Equal(0xFFFFFFFEu, MaximizedFrame.BorderColor(true));
-        Assert.Equal(0xFFFFFFFFu, MaximizedFrame.BorderColor(false));
+        Assert.Equal(0xFFFFFFFEu, MaximizedFrame.BorderColor(true, 0x00211D1Bu));
+        Assert.Equal(0x00211D1Bu, MaximizedFrame.BorderColor(false, 0x00211D1Bu));
     }
 
     [Fact]

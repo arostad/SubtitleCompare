@@ -1,8 +1,11 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.Win32;
+using SubtitleCompare.Core.Diagnostics;
 using SubtitleCompare.Core.Ui;
 
 namespace SubtitleCompare.App;
@@ -10,7 +13,7 @@ namespace SubtitleCompare.App;
 /// <summary>
 /// Follows Windows AppsUseLightTheme unless the user has saved a Light/Dark
 /// override in <c>%LOCALAPPDATA%\SubtitleCompare\theme.txt</c>. Keeps brushes
-/// and the DWM caption in sync.
+/// and every window's DWM title bar in sync.
 /// </summary>
 internal static class Theme
 {
@@ -45,8 +48,6 @@ internal static class Theme
 
     private static void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
-        if (HasOverride)
-            return;
         if (e.Category is not (UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle))
             return;
 
@@ -58,7 +59,12 @@ internal static class Theme
         app.Dispatcher.Invoke(() =>
         {
             if (HasOverride || light == IsAppsLight)
+            {
+                // Accent or title bar settings may have changed; keep our caption colors.
+                ApplyCaptionToAll();
                 return;
+            }
+
             Apply(light);
             Changed?.Invoke(null, EventArgs.Empty);
         });
@@ -89,11 +95,15 @@ internal static class Theme
         foreach (var (key, hex) in ThemePalette.For(light))
             r[key] = Frozen(hex);
         OverrideSystem(r, light);
-        if (Application.Current is { } app)
-        {
-            foreach (Window window in app.Windows)
-                ApplyCaption(window);
-        }
+        ApplyCaptionToAll();
+    }
+
+    private static void ApplyCaptionToAll()
+    {
+        if (Application.Current is not { } app)
+            return;
+        foreach (Window window in app.Windows)
+            ApplyCaption(window);
     }
 
     private static void OverrideSystem(ResourceDictionary r, bool light)
@@ -114,18 +124,57 @@ internal static class Theme
     public static Brush Get(string key) =>
         Application.Current.TryFindResource(key) as Brush ?? Brushes.Transparent;
 
-    public static void ApplyCaption(Window window)
+    /// <summary>
+    /// Call from SourceInitialized. Colors the title bar now and again whenever the window's
+    /// background changes (a theme switch updates it through DynamicResource).
+    /// </summary>
+    public static void AttachCaption(Window window)
+    {
+        ApplyCaption(window);
+        var descriptor = DependencyPropertyDescriptor.FromProperty(Control.BackgroundProperty, typeof(Window));
+        EventHandler onBackground = (_, _) => ApplyCaption(window);
+        descriptor.AddValueChanged(window, onBackground);
+        window.Closed += (_, _) => descriptor.RemoveValueChanged(window, onBackground);
+    }
+
+    /// <summary>
+    /// Sets immersive dark mode and the caption, border, and caption text colors from the
+    /// window's own background and the theme foreground. Never leaves them at the DWM default,
+    /// so "Show accent color on title bars" can't recolor the app.
+    /// </summary>
+    public static void ApplyCaption(Window window, bool? maximized = null)
     {
         if (PresentationSource.FromVisual(window) is not HwndSource src)
             return;
 
-        var dark = IsAppsLight ? 0 : 1;
-        DwmSetWindowAttribute(src.Handle, 20, ref dark, sizeof(int));
-        DwmSetWindowAttribute(src.Handle, 19, ref dark, sizeof(int));
+        var back = window.Background is SolidColorBrush brush
+            ? DwmCaption.ColorRef(brush.Color.R, brush.Color.G, brush.Color.B)
+            : DwmCaption.ColorRef(ThemePalette.For(IsAppsLight)["AppBg"]);
+        var text = DwmCaption.ColorRef(DwmCaption.TextHex(IsAppsLight));
+        var isMaximized = maximized ?? window.WindowState == WindowState.Maximized;
+
+        try
+        {
+            var hwnd = src.Handle;
+            var dark = IsAppsLight ? 0u : 1u;
+            if (Set(hwnd, DwmCaption.UseImmersiveDarkMode, dark) != 0)
+                Set(hwnd, DwmCaption.UseImmersiveDarkModeLegacy, dark);
+            // Windows 10 returns an error HRESULT for 34-36; ignored.
+            Set(hwnd, DwmCaption.CaptionColor, back);
+            Set(hwnd, DwmCaption.BorderColor, DwmCaption.Border(isMaximized, back));
+            Set(hwnd, DwmCaption.TextColor, text);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            DebugLog.Error("title bar colors", ex);
+        }
     }
 
+    private static int Set(IntPtr hwnd, int attribute, uint value) =>
+        DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(uint));
+
     [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref uint value, int size);
 
     private static SolidColorBrush Frozen(string hex)
     {

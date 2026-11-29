@@ -18,7 +18,7 @@ public partial class FfmpegMissingWindow : Window
         CommandBox.Text = WingetCommand;
     }
 
-    private void OnSourceInitialized(object? sender, EventArgs e) => Theme.ApplyCaption(this);
+    private void OnSourceInitialized(object? sender, EventArgs e) => Theme.AttachCaption(this);
 
     private void OnNavigate(object sender, RequestNavigateEventArgs e)
     {

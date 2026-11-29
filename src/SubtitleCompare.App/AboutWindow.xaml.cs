@@ -5,6 +5,7 @@ using System.Windows.Navigation;
 using Microsoft.Win32;
 using SubtitleCompare.App.Diagnostics;
 using SubtitleCompare.Core.Diagnostics;
+using SubtitleCompare.Core.Ui;
 
 namespace SubtitleCompare.App;
 
@@ -15,11 +16,20 @@ public partial class AboutWindow : Window
     public AboutWindow()
     {
         InitializeComponent();
-        VersionText.Text = $"Version {AppVersion.Current}";
+        VersionText.Text = AboutInfo.VersionLine(AppVersion.Current);
+        ProjectLink.NavigateUri = new Uri(AboutInfo.ProjectUrl);
+        CreditLink.NavigateUri = new Uri(AboutInfo.CreditUrl);
+        LicenseLink.NavigateUri = new Uri(AboutInfo.LicenseUrl);
         DebugPrivacyNote.Text = DebugReport.PrivacyNote;
     }
 
-    private void OnSourceInitialized(object? sender, EventArgs e) => Theme.ApplyCaption(this);
+    private void OnSourceInitialized(object? sender, EventArgs e) => Theme.AttachCaption(this);
+
+    private void SetStatus(string? text)
+    {
+        UpdateStatus.Text = text ?? string.Empty;
+        UpdateStatus.Visibility = string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void OnNavigate(object sender, RequestNavigateEventArgs e)
     {
@@ -41,41 +51,41 @@ public partial class AboutWindow : Window
         try
         {
             File.WriteAllText(dlg.FileName, DebugReport.Build());
-            UpdateStatus.Text = "Saved.";
+            SetStatus("Saved.");
         }
         catch (Exception ex)
         {
-            UpdateStatus.Text = Anon.Text(ex.Message);
+            SetStatus(Anon.Text(ex.Message));
         }
     }
 
     private async void OnCheckUpdatesClick(object sender, RoutedEventArgs e)
     {
         CheckUpdatesButton.IsEnabled = false;
-        UpdateStatus.Text = "Checking…";
+        SetStatus("Checking…");
         try
         {
             var info = await Task.Run(UpdateChecker.Check).ConfigureAwait(true);
             if (info.Error is not null && !info.IsNewer)
             {
-                UpdateStatus.Text = info.Error;
+                SetStatus(info.Error);
                 return;
             }
 
             if (!info.IsNewer)
             {
-                UpdateStatus.Text = $"You're on the latest version ({AppVersion.Current}).";
+                SetStatus($"You're on the latest version ({AppVersion.Current}).");
                 return;
             }
 
-            UpdateStatus.Text = $"Version {info.RemoteVersion} is available.";
+            SetStatus($"Version {info.RemoteVersion} is available.");
             CheckUpdatesButton.Content = "Update now";
             CheckUpdatesButton.Click -= OnCheckUpdatesClick;
             CheckUpdatesButton.Click += OnUpdateNowClick;
         }
         catch (Exception ex)
         {
-            UpdateStatus.Text = ex.Message;
+            SetStatus(ex.Message);
         }
         finally
         {
@@ -86,7 +96,7 @@ public partial class AboutWindow : Window
     private async void OnUpdateNowClick(object sender, RoutedEventArgs e)
     {
         CheckUpdatesButton.IsEnabled = false;
-        UpdateStatus.Text = "Downloading. The app will restart when it is ready.";
+        SetStatus("Downloading. The app will restart when it is ready.");
         try
         {
             await Task.Run(UpdateChecker.DownloadAndRestart).ConfigureAwait(true);
@@ -95,7 +105,7 @@ public partial class AboutWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateStatus.Text = ex.Message;
+            SetStatus(ex.Message);
             CheckUpdatesButton.IsEnabled = true;
         }
     }
