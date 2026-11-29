@@ -63,6 +63,9 @@ jobs:
 
   build:
     runs-on: windows-latest
+    permissions:
+      id-token: write
+      contents: read
     outputs:
       version: ${{ steps.plan.outputs.version }}
       release: ${{ steps.plan.outputs.release }}
@@ -108,6 +111,39 @@ jobs:
           -p:IncludeNativeLibrariesForSelfExtract=true
           -p:TreatWarningsAsErrors=true
           -o ./publish
+
+      # Sign only on releasing main pushes. The SubtitleCompare-main
+      # federated credential is branch main; PR runs must not sign.
+      - name: Azure login
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.plan.outputs.release == 'true'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: 279ed538-cae3-4126-b135-802441078312
+          tenant-id: 1c2fb260-9f5d-4e07-835e-2d77192dce2b
+          subscription-id: df55fdae-4936-4809-8263-1a247d615f3f
+
+      - name: Sign SubtitleCompare.exe
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.plan.outputs.release == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: https://eus.codesigning.azure.net/
+          signing-account-name: dataspike
+          certificate-profile-name: dataspike
+          files: ${{ github.workspace }}\publish\SubtitleCompare.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Verify Authenticode signature
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.plan.outputs.release == 'true'
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature -FilePath publish/SubtitleCompare.exe
+          $signer = [string]$sig.SignerCertificate.Subject
+          "Status=$($sig.Status)"
+          "Signer=$signer"
+          if ($sig.Status -ne 'Valid') { throw "Signature status is $($sig.Status), expected Valid." }
+          if ($signer -notmatch 'Andrew Rostad') { throw "Signer is '$signer', expected Andrew Rostad." }
 
       - name: Write version.txt
         shell: pwsh
