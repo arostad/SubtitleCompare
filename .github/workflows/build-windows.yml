@@ -134,17 +134,6 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
-      - name: Verify Authenticode signature
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.plan.outputs.release == 'true'
-        shell: pwsh
-        run: |
-          $sig = Get-AuthenticodeSignature -FilePath publish/SubtitleCompare.exe
-          $signer = [string]$sig.SignerCertificate.Subject
-          "Status=$($sig.Status)"
-          "Signer=$signer"
-          if ($sig.Status -ne 'Valid') { throw "Signature status is $($sig.Status), expected Valid." }
-          if ($signer -notmatch 'Andrew Rostad') { throw "Signer is '$signer', expected Andrew Rostad." }
-
       - name: Write version.txt
         shell: pwsh
         run: Set-Content -Path publish/version.txt -Value "${{ steps.plan.outputs.version }}" -NoNewline
@@ -155,6 +144,33 @@ jobs:
           $hash = (Get-FileHash -Path publish/SubtitleCompare.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -Path publish/SubtitleCompare.exe.sha256 -Value "$hash  SubtitleCompare.exe" -NoNewline
           Copy-Item -Path scripts/Install-SubtitleCompare.ps1 -Destination publish/Install-SubtitleCompare.ps1
+
+      - name: Verify every published PE is signed
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.plan.outputs.release == 'true'
+        shell: pwsh
+        run: |
+          $root = "publish"
+          $files = @(Get-ChildItem -Path $root -File -Recurse)
+          if ($files.Count -lt 1) { throw "No files found under $root." }
+          $peCount = 0
+          foreach ($f in $files) {
+            $fs = [System.IO.File]::OpenRead($f.FullName)
+            try {
+              $isPe = $fs.Length -ge 2 -and $fs.ReadByte() -eq 0x4D -and $fs.ReadByte() -eq 0x5A
+            } finally { $fs.Close() }
+            $rel = $f.FullName.Substring((Resolve-Path $root).Path.Length).TrimStart('\')
+            if (-not $isPe) {
+              "asset=$rel pe=false size=$($f.Length)"
+              continue
+            }
+            $peCount++
+            $sig = Get-AuthenticodeSignature -FilePath $f.FullName
+            $signer = [string]$sig.SignerCertificate.Subject
+            "asset=$rel pe=true size=$($f.Length) Status=$($sig.Status) Signer=$signer"
+            if ($sig.Status -ne 'Valid') { throw "$rel signature status is $($sig.Status), expected Valid." }
+            if ($signer -notmatch 'Andrew Rostad') { throw "$rel signer is '$signer', expected Andrew Rostad." }
+          }
+          if ($peCount -lt 1) { throw "No PE files found under $root." }
 
       # Hand-off to the release job only. Deleted by the release job.
       - name: Upload artifact
@@ -186,6 +202,32 @@ jobs:
         with:
           name: SubtitleCompare
           path: ./release
+
+      - name: Verify every published PE is signed
+        shell: pwsh
+        run: |
+          $root = "release"
+          $files = @(Get-ChildItem -Path $root -File -Recurse)
+          if ($files.Count -lt 1) { throw "No files found under $root." }
+          $peCount = 0
+          foreach ($f in $files) {
+            $fs = [System.IO.File]::OpenRead($f.FullName)
+            try {
+              $isPe = $fs.Length -ge 2 -and $fs.ReadByte() -eq 0x4D -and $fs.ReadByte() -eq 0x5A
+            } finally { $fs.Close() }
+            $rel = $f.FullName.Substring((Resolve-Path $root).Path.Length).TrimStart('\')
+            if (-not $isPe) {
+              "asset=$rel pe=false size=$($f.Length)"
+              continue
+            }
+            $peCount++
+            $sig = Get-AuthenticodeSignature -FilePath $f.FullName
+            $signer = [string]$sig.SignerCertificate.Subject
+            "asset=$rel pe=true size=$($f.Length) Status=$($sig.Status) Signer=$signer"
+            if ($sig.Status -ne 'Valid') { throw "$rel signature status is $($sig.Status), expected Valid." }
+            if ($signer -notmatch 'Andrew Rostad') { throw "$rel signer is '$signer', expected Andrew Rostad." }
+          }
+          if ($peCount -lt 1) { throw "No PE files found under $root." }
 
       # Immutable versioned release. `gh release create` fails if the tag exists.
       - name: Create versioned release
