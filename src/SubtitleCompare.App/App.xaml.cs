@@ -7,6 +7,12 @@ public partial class App : System.Windows.Application
 {
     public App()
     {
+        // Update helper switches run before any UI exists, then exit.
+        var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        if (UpdateChecker.TryRunHelper(args))
+            Environment.Exit(0);
+        UpdateChecker.BeginHelperCleanup(args);
+
         DispatcherUnhandledException += OnDispatcherUnhandledException;
     }
 

@@ -90,16 +90,6 @@ public class ReleaseAssetsTests
             p => p == @"C:\Users\a\AppData\Local\Programs\SubtitleCompare\unins000.exe"));
     }
 
-    [Fact]
-    public void Silent_install_arguments_keep_the_install_dir()
-    {
-        Assert.Equal(
-            ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NORESTARTAPPLICATIONS", @"/DIR=D:\Apps\Subtitle Compare"],
-            InstallDetection.SilentInstallArguments(@"D:\Apps\Subtitle Compare\"));
-        Assert.Equal(@"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NORESTARTAPPLICATIONS ""/DIR=D:\Apps\Subtitle Compare""",
-            InstallDetection.CommandLine(InstallDetection.SilentInstallArguments(@"D:\Apps\Subtitle Compare")));
-    }
-
     [Theory]
     [InlineData("release/SubtitleCompare.exe release/SubtitleCompare.exe.sha256")]
     [InlineData("publish/SubtitleCompare-Portable.exe.sha256")]

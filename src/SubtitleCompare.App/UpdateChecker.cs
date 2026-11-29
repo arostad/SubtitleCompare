@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using SubtitleCompare.Core.Releases;
 
 namespace SubtitleCompare.App;
@@ -17,10 +18,12 @@ internal sealed class UpdateInfo
 
 /// <summary>
 /// Version check: the update-ping Worker first, then GitHub latest/version.txt.
-/// Update: an installed copy (unins000.exe next to the exe) downloads the versioned installer from
-/// the permanent v&lt;ver&gt; release and runs it silently into the same folder. A portable or old-style
-/// copy swaps in latest/SubtitleCompare.exe. Every download is checked against its .sha256 and only
-/// follows redirects to GitHub hosts.
+/// Update (IPbind design, no script host): download into a staging folder (the install dir when it
+/// is writable, else %LOCALAPPDATA%\SubtitleCompare\updates), check size and .sha256, copy this
+/// signed exe to a helper next to it, and start the helper with --apply-update (portable: swap in
+/// latest/SubtitleCompare.exe) or --apply-installer-update (installed: run the versioned installer
+/// from v&lt;ver&gt; silently). The helper relaunches the app with --cleanup-update-helper.
+/// Downloads only come from or redirect to GitHub hosts.
 /// </summary>
 internal static class UpdateChecker
 {
@@ -30,8 +33,7 @@ internal static class UpdateChecker
     private static readonly string ExeUrl = ReleaseAssets.LatestUrl(ReleaseAssets.ExeName);
     private static readonly string ChecksumUrl = ReleaseAssets.LatestUrl(ReleaseAssets.ChecksumName(ReleaseAssets.ExeName));
     private const string ExeFileName = ReleaseAssets.ExeName;
-    private const long MinExeBytes = 1_000_000;
-    private const long MaxExeBytes = 1_000_000_000;
+    private const long MaxExeBytes = UpdateHelper.MaxExeBytes;
     private const int MaxRedirects = 5;
 
     /// <summary>Hosts a download (exe, installer, checksum) may come from or redirect to.</summary>
@@ -148,37 +150,28 @@ internal static class UpdateChecker
         }
     }
 
-    private static string Sha256(string path)
-    {
-        using var input = File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(input));
-    }
-
-    /// <summary>Downloads <paramref name="url"/> to <paramref name="destination"/> and checks it against its .sha256.</summary>
+    /// <summary>Downloads <paramref name="url"/> to <paramref name="destination"/> and checks its size and .sha256 (two attempts).</summary>
     private static string DownloadVerified(string url, string checksumUrl, string checksumFileName, string destination)
     {
-        for (var attempt = 0; attempt < 2; attempt++)
+        for (var attempt = 1; ; attempt++)
         {
             try
             {
                 var expectedHash = ReadChecksum(checksumUrl, checksumFileName);
                 DownloadFile(url, destination);
-                if (new FileInfo(destination).Length < MinExeBytes)
-                    throw new InvalidOperationException("Download failed.");
-                if (string.Equals(Sha256(destination), expectedHash, StringComparison.OrdinalIgnoreCase))
-                    return expectedHash;
+                UpdateHelper.VerifyFile(destination, expectedHash);
+                return expectedHash;
+            }
+            catch when (attempt < 2)
+            {
+                TryDelete(destination);
             }
             catch
             {
-                try { File.Delete(destination); } catch { /* best effort */ }
-                if (attempt == 1)
-                    throw;
+                TryDelete(destination);
+                throw;
             }
-
-            try { File.Delete(destination); } catch { /* best effort */ }
         }
-
-        throw new InvalidOperationException("The downloaded update failed its integrity check.");
     }
 
     internal static bool LooksLikeSingleFileExtractPath(string path)
@@ -273,167 +266,182 @@ internal static class UpdateChecker
         var exe = ResolveInstalledExe();
         var dir = Path.GetDirectoryName(exe)
             ?? throw new InvalidOperationException("Could not resolve the install directory.");
+        var staging = UpdateHelper.ChooseStagingDirectory(
+            dir,
+            UpdateHelper.FallbackStagingDirectory(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)),
+            UpdateHelper.ProbeWritable);
+        Directory.CreateDirectory(staging);
+
+        string pending;
+        HelperRequest request;
         if (InstallDetection.Detect(exe, File.Exists) == InstallKind.Installer)
-            UpdateWithInstaller(exe, dir);
-        else
-            SwapExe(exe, dir);
-    }
-
-    /// <summary>Installed copy: run the versioned installer silently into the same folder.</summary>
-    private static void UpdateWithInstaller(string exe, string dir)
-    {
-        var info = Check();
-        if (!info.IsNewer)
-            throw new InvalidOperationException(info.Error ?? "No newer version is available.");
-        if (!ReleaseAssets.IsValidVersion(info.RemoteVersion))
-            throw new InvalidOperationException("Latest version string was not readable.");
-
-        var version = info.RemoteVersion;
-        var installerName = ReleaseAssets.InstallerName(version);
-        var work = Path.Combine(Path.GetTempPath(), $"SubtitleCompare-update-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(work);
-        try
         {
-            var installer = Path.Combine(work, installerName);
-            var expectedHash = DownloadVerified(
-                ReleaseAssets.InstallerUrl(version),
-                ReleaseAssets.InstallerChecksumUrl(version),
+            var info = Check();
+            if (!info.IsNewer)
+                throw new InvalidOperationException(info.Error ?? "No newer version is available.");
+            if (!ReleaseAssets.IsValidVersion(info.RemoteVersion))
+                throw new InvalidOperationException("Latest version string was not readable.");
+
+            var installerName = ReleaseAssets.InstallerName(info.RemoteVersion);
+            pending = Path.Combine(staging, UpdateHelper.PendingName(installerName, Guid.NewGuid()));
+            var hash = DownloadVerified(
+                ReleaseAssets.InstallerUrl(info.RemoteVersion),
+                ReleaseAssets.InstallerChecksumUrl(info.RemoteVersion),
                 installerName,
-                installer);
-
-            const string scriptText = """
-                $ErrorActionPreference = "Stop"
-                $installer = $env:SUBTITLECOMPARE_UPDATE_INSTALLER
-                $exe = $env:SUBTITLECOMPARE_UPDATE_EXE
-                $expectedHash = $env:SUBTITLECOMPARE_UPDATE_SHA256
-                $errorFile = $env:SUBTITLECOMPARE_UPDATE_ERROR
-                $work = Split-Path -Parent $installer
-                try {
-                    $process = Get-Process -Id ([int]$env:SUBTITLECOMPARE_UPDATE_PID) -ErrorAction SilentlyContinue
-                    if ($process) { $process.WaitForExit() }
-                    if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $expectedHash) {
-                        throw "The downloaded installer failed its integrity check."
-                    }
-                    $arguments = $env:SUBTITLECOMPARE_UPDATE_ARGS
-                    $run = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
-                    if ($run.ExitCode -ne 0) { throw "The installer exited with code $($run.ExitCode)." }
-                    Remove-Item -LiteralPath $errorFile -Force -ErrorAction SilentlyContinue
-                    Start-Process -FilePath $exe
-                } catch {
-                    "Update failed: $($_.Exception.Message)" | Set-Content -LiteralPath $errorFile
-                    if (Test-Path -LiteralPath $exe) {
-                        Start-Process -FilePath $exe
-                    }
-                } finally {
-                    Set-Location -LiteralPath $env:TEMP
-                    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
-                }
-                """;
-            var script = Path.Combine(work, "update.ps1");
-            WriteScript(script, scriptText);
-            StartHelper(script, new Dictionary<string, string>
-            {
-                ["SUBTITLECOMPARE_UPDATE_INSTALLER"] = installer,
-                ["SUBTITLECOMPARE_UPDATE_EXE"] = exe,
-                ["SUBTITLECOMPARE_UPDATE_ARGS"] = InstallDetection.CommandLine(InstallDetection.SilentInstallArguments(dir)),
-                ["SUBTITLECOMPARE_UPDATE_SHA256"] = expectedHash,
-                ["SUBTITLECOMPARE_UPDATE_ERROR"] = Path.Combine(dir, "update-error.txt"),
-            });
+                pending);
+            request = new HelperRequest(HelperMode.RunInstaller, pending, dir, hash, Environment.ProcessId);
         }
-        catch
+        else
         {
-            try { Directory.Delete(work, recursive: true); } catch { /* best effort */ }
-            throw;
+            pending = Path.Combine(staging, UpdateHelper.PendingName(ExeFileName, Guid.NewGuid()));
+            var hash = DownloadVerified(ExeUrl, ChecksumUrl, ExeFileName, pending);
+            request = new HelperRequest(HelperMode.ReplaceExe, pending, exe, hash, Environment.ProcessId);
         }
-    }
 
-    /// <summary>Portable or old-style copy: swap in latest/SubtitleCompare.exe.</summary>
-    private static void SwapExe(string exe, string dir)
-    {
-        Directory.CreateDirectory(dir);
-        var pending = Path.Combine(dir, $"{ExeFileName}.{Guid.NewGuid():N}.new");
-        var expectedHash = DownloadVerified(ExeUrl, ChecksumUrl, ExeFileName, pending);
-
-        var script = Path.Combine(dir, $".SubtitleCompare-update-{Guid.NewGuid():N}.ps1");
-        const string scriptText = """
-            $ErrorActionPreference = "Stop"
-            $pending = $env:SUBTITLECOMPARE_UPDATE_PENDING
-            $exe = $env:SUBTITLECOMPARE_UPDATE_EXE
-            $expectedHash = $env:SUBTITLECOMPARE_UPDATE_SHA256
-            $errorFile = $env:SUBTITLECOMPARE_UPDATE_ERROR
-            try {
-                $process = Get-Process -Id ([int]$env:SUBTITLECOMPARE_UPDATE_PID) -ErrorAction SilentlyContinue
-                if ($process) { $process.WaitForExit() }
-                if ((Get-FileHash -LiteralPath $pending -Algorithm SHA256).Hash -ne $expectedHash) {
-                    throw "The downloaded update failed its integrity check."
-                }
-                for ($attempt = 0; $attempt -lt 8; $attempt++) {
-                    try {
-                        Move-Item -LiteralPath $pending -Destination $exe -Force
-                        break
-                    } catch {
-                        if ($attempt -eq 7) { throw }
-                        Start-Sleep -Seconds 1
-                    }
-                }
-                if (-not (Test-Path -LiteralPath $exe) -or (Get-Item -LiteralPath $exe).Length -lt 1MB) {
-                    throw "The updated executable is missing or too small."
-                }
-                Remove-Item -LiteralPath $errorFile -Force -ErrorAction SilentlyContinue
-                Start-Process -FilePath $exe
-            } catch {
-                "Update failed: $($_.Exception.Message)" | Set-Content -LiteralPath $errorFile
-                if (Test-Path -LiteralPath $exe) {
-                    Start-Process -FilePath $exe
-                }
-            } finally {
-                Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
-            }
-            """;
+        var helper = Path.Combine(staging, UpdateHelper.HelperFileName(Guid.NewGuid()));
         try
         {
-            WriteScript(script, scriptText);
-            StartHelper(script, new Dictionary<string, string>
-            {
-                ["SUBTITLECOMPARE_UPDATE_PENDING"] = pending,
-                ["SUBTITLECOMPARE_UPDATE_EXE"] = exe,
-                ["SUBTITLECOMPARE_UPDATE_SHA256"] = expectedHash,
-                ["SUBTITLECOMPARE_UPDATE_ERROR"] = Path.Combine(dir, "update-error.txt"),
-            });
+            // Byte-for-byte copy of the running exe, so the helper keeps the Authenticode signature.
+            var self = Environment.ProcessPath;
+            File.Copy(string.IsNullOrEmpty(self) || LooksLikeSingleFileExtractPath(self) ? exe : self, helper, overwrite: false);
+            StartProcess(helper, UpdateHelper.BuildArguments(request), Path.GetDirectoryName(helper)!, showWindow: false);
         }
         catch
         {
-            try { File.Delete(script); } catch { /* best effort */ }
-            try { File.Delete(pending); } catch { /* best effort */ }
+            TryDelete(helper);
+            TryDelete(pending);
             throw;
         }
     }
 
-    private static void WriteScript(string path, string text)
+    /// <summary>
+    /// Runs the update helper when the process was started with --apply-update or
+    /// --apply-installer-update. Called first thing at startup, before any UI. Returns false otherwise.
+    /// </summary>
+    public static bool TryRunHelper(string[] args)
     {
-        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-        writer.Write(text);
+        if (!UpdateHelper.IsHelperSwitch(args))
+            return false;
+
+        var helperPath = Environment.ProcessPath ?? "";
+        HelperRequest? request = null;
+        try
+        {
+            request = UpdateHelper.Parse(args);
+            WaitForParent(request.ParentPid);
+            UpdateHelper.VerifyFile(request.Pending, request.Sha256);
+            if (request.Mode == HelperMode.ReplaceExe)
+                UpdateHelper.ReplaceTarget(request.Pending, request.Target, RealUpdateFileSystem.Instance, Thread.Sleep);
+            else
+                RunInstaller(request);
+
+            if (!File.Exists(request.TargetExe))
+                throw new InvalidOperationException("The updated executable is missing.");
+            TryDelete(request.ErrorFile);
+        }
+        catch (Exception ex)
+        {
+            if (request is not null)
+            {
+                try { File.WriteAllText(request.ErrorFile, "Update failed: " + ex.Message); }
+                catch (Exception ex2) when (ex2 is IOException or UnauthorizedAccessException) { /* best effort */ }
+            }
+        }
+        finally
+        {
+            if (request is not null)
+                TryDelete(request.Pending);
+        }
+
+        if (request is not null && File.Exists(request.TargetExe))
+        {
+            try
+            {
+                StartProcess(request.TargetExe, [UpdateHelper.CleanupSwitch, helperPath],
+                    Path.GetDirectoryName(request.TargetExe)!, showWindow: true);
+            }
+            catch (Exception ex3) when (ex3 is System.ComponentModel.Win32Exception or InvalidOperationException) { /* the user can start the app again */ }
+        }
+
+        return true;
     }
 
-    private static void StartHelper(string script, Dictionary<string, string> environment)
+    /// <summary>--cleanup-update-helper: delete the helper that relaunched us, never our own exe.</summary>
+    public static void BeginHelperCleanup(string[] args)
+    {
+        if (!UpdateHelper.TryGetCleanupTarget(args, Environment.ProcessPath ?? "", out var helperPath))
+            return;
+
+        var cleanup = new Thread(() =>
+        {
+            for (var attempt = 0; attempt < 20; attempt++)
+            {
+                try
+                {
+                    File.Delete(helperPath);
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Thread.Sleep(250);
+                }
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "Update helper cleanup",
+        };
+        cleanup.Start();
+    }
+
+    private static void WaitForParent(int parentPid)
+    {
+        try
+        {
+            using var parent = Process.GetProcessById(parentPid);
+            parent.WaitForExit();
+        }
+        catch (ArgumentException)
+        {
+            // The app already exited before the helper looked for it.
+        }
+    }
+
+    private static void RunInstaller(HelperRequest request)
+    {
+        var setup = new ProcessStartInfo
+        {
+            FileName = request.Pending,
+            Arguments = UpdateHelper.InstallerArguments(request.Target),
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = Path.GetDirectoryName(request.Pending)!,
+        };
+        using var process = Process.Start(setup)
+            ?? throw new InvalidOperationException("Could not start the installer.");
+        process.WaitForExit();
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException($"The installer exited with code {process.ExitCode}.");
+    }
+
+    private static void StartProcess(string fileName, IEnumerable<string> arguments, string workingDirectory, bool showWindow)
     {
         var start = new ProcessStartInfo
         {
-            FileName = "powershell.exe",
-            CreateNoWindow = true,
+            FileName = fileName,
             UseShellExecute = false,
+            CreateNoWindow = !showWindow,
+            WorkingDirectory = workingDirectory,
         };
-        start.ArgumentList.Add("-NoProfile");
-        start.ArgumentList.Add("-NonInteractive");
-        start.ArgumentList.Add("-ExecutionPolicy");
-        start.ArgumentList.Add("Bypass");
-        start.ArgumentList.Add("-File");
-        start.ArgumentList.Add(script);
-        foreach (var (key, value) in environment)
-            start.Environment[key] = value;
-        start.Environment["SUBTITLECOMPARE_UPDATE_PID"] = Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        if (Process.Start(start) is null)
-            throw new InvalidOperationException("Could not start the update helper.");
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)
+            ?? throw new InvalidOperationException("Could not start the update helper.");
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { /* best effort */ }
     }
 }
