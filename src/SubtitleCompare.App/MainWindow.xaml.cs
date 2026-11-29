@@ -71,7 +71,7 @@ public partial class MainWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        Theme.ApplyCaption(this);
+        Theme.AttachCaption(this);
         MaximizedFrameHook.Attach(this);
     }
 

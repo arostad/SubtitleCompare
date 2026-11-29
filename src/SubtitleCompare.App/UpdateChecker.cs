@@ -4,7 +4,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
+using SubtitleCompare.Core.Releases;
 
 namespace SubtitleCompare.App;
 
@@ -15,33 +15,40 @@ internal sealed class UpdateInfo
     public string? Error { get; init; }
 }
 
+/// <summary>
+/// Version check: the update-ping Worker first, then GitHub latest/version.txt.
+/// Update: an installed copy (unins000.exe next to the exe) downloads the versioned installer from
+/// the permanent v&lt;ver&gt; release and runs it silently into the same folder. A portable or old-style
+/// copy swaps in latest/SubtitleCompare.exe. Every download is checked against its .sha256 and only
+/// follows redirects to GitHub hosts.
+/// </summary>
 internal static class UpdateChecker
 {
     private const string WorkerVersionUrl =
         "https://subtitlecompare-update-pings.dataspike.workers.dev/version.txt";
-    private const string VersionUrl =
-        "https://github.com/arostad/SubtitleCompare/releases/download/latest/version.txt";
-    private const string ExeUrl =
-        "https://github.com/arostad/SubtitleCompare/releases/download/latest/SubtitleCompare.exe";
-    private const string ChecksumUrl =
-        "https://github.com/arostad/SubtitleCompare/releases/download/latest/SubtitleCompare.exe.sha256";
-    private const string ExeFileName = "SubtitleCompare.exe";
+    private static readonly string VersionUrl = ReleaseAssets.LatestUrl(ReleaseAssets.VersionFileName);
+    private static readonly string ExeUrl = ReleaseAssets.LatestUrl(ReleaseAssets.ExeName);
+    private static readonly string ChecksumUrl = ReleaseAssets.LatestUrl(ReleaseAssets.ChecksumName(ReleaseAssets.ExeName));
+    private const string ExeFileName = ReleaseAssets.ExeName;
     private const long MinExeBytes = 1_000_000;
     private const long MaxExeBytes = 1_000_000_000;
     private const int MaxRedirects = 5;
 
+    /// <summary>Hosts a download (exe, installer, checksum) may come from or redirect to.</summary>
     private static readonly HashSet<string> TrustedDownloadHosts = new(StringComparer.OrdinalIgnoreCase)
     {
-        "subtitlecompare-update-pings.dataspike.workers.dev",
         "github.com",
         "objects.githubusercontent.com",
         "release-assets.githubusercontent.com",
     };
 
+    /// <summary>The version check may also ask the update-ping Worker.</summary>
+    private static readonly HashSet<string> TrustedVersionHosts = new(TrustedDownloadHosts, StringComparer.OrdinalIgnoreCase)
+    {
+        "subtitlecompare-update-pings.dataspike.workers.dev",
+    };
+
     private static readonly HttpClient Http = CreateClient();
-    private static readonly Regex ChecksumPattern = new(
-        @"\A(?<hash>[0-9a-fA-F]{64})(?:\s+[* ]?SubtitleCompare\.exe)?\s*\z",
-        RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static HttpClient CreateClient()
     {
@@ -65,12 +72,12 @@ internal static class UpdateChecker
         return $"{url}{sep}t={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
     }
 
-    private static HttpResponseMessage GetTrusted(string url)
+    private static HttpResponseMessage GetTrusted(string url, HashSet<string> hosts)
     {
         var current = new Uri(FreshUrl(url), UriKind.Absolute);
         for (var redirect = 0; ; redirect++)
         {
-            EnsureTrustedUri(current);
+            EnsureTrustedUri(current, hosts);
             var response = Http.GetAsync(current, HttpCompletionOption.ResponseHeadersRead)
                 .GetAwaiter().GetResult();
             if (!IsRedirect(response.StatusCode))
@@ -90,10 +97,10 @@ internal static class UpdateChecker
         }
     }
 
-    private static void EnsureTrustedUri(Uri uri)
+    private static void EnsureTrustedUri(Uri uri, HashSet<string> hosts)
     {
         if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
-            || !TrustedDownloadHosts.Contains(uri.IdnHost)
+            || !hosts.Contains(uri.IdnHost)
             || !string.IsNullOrEmpty(uri.UserInfo))
         {
             throw new HttpRequestException("The download was redirected to an untrusted location.");
@@ -107,26 +114,22 @@ internal static class UpdateChecker
             or System.Net.HttpStatusCode.TemporaryRedirect
             or System.Net.HttpStatusCode.PermanentRedirect;
 
-    private static string ReadChecksum()
+    private static string ReadChecksum(string url, string fileName)
     {
-        using var response = GetTrusted(ChecksumUrl);
+        using var response = GetTrusted(url, TrustedDownloadHosts);
         response.EnsureSuccessStatusCode();
         using var input = response.Content.ReadAsStream();
         using var reader = new StreamReader(input, Encoding.ASCII, detectEncodingFromByteOrderMarks: false);
         var buffer = new char[1025];
         var count = reader.ReadBlock(buffer, 0, buffer.Length);
-        if (count > 1024)
+        if (count > 1024 || !ReleaseAssets.TryParseChecksum(new string(buffer, 0, count), fileName, out var hash))
             throw new InvalidOperationException("The update checksum was not readable.");
-
-        var match = ChecksumPattern.Match(new string(buffer, 0, count));
-        if (!match.Success)
-            throw new InvalidOperationException("The update checksum was not readable.");
-        return match.Groups["hash"].Value.ToUpperInvariant();
+        return hash;
     }
 
-    private static void DownloadExe(string destination)
+    private static void DownloadFile(string url, string destination)
     {
-        using var response = GetTrusted(ExeUrl);
+        using var response = GetTrusted(url, TrustedDownloadHosts);
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength is > MaxExeBytes)
             throw new InvalidOperationException("The update download was unexpectedly large.");
@@ -151,28 +154,28 @@ internal static class UpdateChecker
         return Convert.ToHexString(SHA256.HashData(input));
     }
 
-    private static (string Path, string Hash) DownloadVerifiedExe(string directory)
+    /// <summary>Downloads <paramref name="url"/> to <paramref name="destination"/> and checks it against its .sha256.</summary>
+    private static string DownloadVerified(string url, string checksumUrl, string checksumFileName, string destination)
     {
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            var pending = Path.Combine(directory, $"{ExeFileName}.{Guid.NewGuid():N}.new");
             try
             {
-                var expectedHash = ReadChecksum();
-                DownloadExe(pending);
-                if (new FileInfo(pending).Length < MinExeBytes)
+                var expectedHash = ReadChecksum(checksumUrl, checksumFileName);
+                DownloadFile(url, destination);
+                if (new FileInfo(destination).Length < MinExeBytes)
                     throw new InvalidOperationException("Download failed.");
-                if (string.Equals(Sha256(pending), expectedHash, StringComparison.OrdinalIgnoreCase))
-                    return (pending, expectedHash);
+                if (string.Equals(Sha256(destination), expectedHash, StringComparison.OrdinalIgnoreCase))
+                    return expectedHash;
             }
             catch
             {
-                try { File.Delete(pending); } catch { /* best effort */ }
+                try { File.Delete(destination); } catch { /* best effort */ }
                 if (attempt == 1)
                     throw;
             }
 
-            try { File.Delete(pending); } catch { /* best effort */ }
+            try { File.Delete(destination); } catch { /* best effort */ }
         }
 
         throw new InvalidOperationException("The downloaded update failed its integrity check.");
@@ -239,7 +242,7 @@ internal static class UpdateChecker
         error = "";
         try
         {
-            using var response = GetTrusted(url);
+            using var response = GetTrusted(url, TrustedVersionHosts);
             response.EnsureSuccessStatusCode();
             var body = response.Content.ReadAsStringAsync().GetAwaiter().GetResult()?.Trim();
             if (string.IsNullOrWhiteSpace(body))
@@ -270,11 +273,87 @@ internal static class UpdateChecker
         var exe = ResolveInstalledExe();
         var dir = Path.GetDirectoryName(exe)
             ?? throw new InvalidOperationException("Could not resolve the install directory.");
-        Directory.CreateDirectory(dir);
-        var (pending, expectedHash) = DownloadVerifiedExe(dir);
+        if (InstallDetection.Detect(exe, File.Exists) == InstallKind.Installer)
+            UpdateWithInstaller(exe, dir);
+        else
+            SwapExe(exe, dir);
+    }
 
-        var pid = Environment.ProcessId;
-        var errorFile = Path.Combine(dir, "update-error.txt");
+    /// <summary>Installed copy: run the versioned installer silently into the same folder.</summary>
+    private static void UpdateWithInstaller(string exe, string dir)
+    {
+        var info = Check();
+        if (!info.IsNewer)
+            throw new InvalidOperationException(info.Error ?? "No newer version is available.");
+        if (!ReleaseAssets.IsValidVersion(info.RemoteVersion))
+            throw new InvalidOperationException("Latest version string was not readable.");
+
+        var version = info.RemoteVersion;
+        var installerName = ReleaseAssets.InstallerName(version);
+        var work = Path.Combine(Path.GetTempPath(), $"SubtitleCompare-update-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(work);
+        try
+        {
+            var installer = Path.Combine(work, installerName);
+            var expectedHash = DownloadVerified(
+                ReleaseAssets.InstallerUrl(version),
+                ReleaseAssets.InstallerChecksumUrl(version),
+                installerName,
+                installer);
+
+            const string scriptText = """
+                $ErrorActionPreference = "Stop"
+                $installer = $env:SUBTITLECOMPARE_UPDATE_INSTALLER
+                $exe = $env:SUBTITLECOMPARE_UPDATE_EXE
+                $expectedHash = $env:SUBTITLECOMPARE_UPDATE_SHA256
+                $errorFile = $env:SUBTITLECOMPARE_UPDATE_ERROR
+                $work = Split-Path -Parent $installer
+                try {
+                    $process = Get-Process -Id ([int]$env:SUBTITLECOMPARE_UPDATE_PID) -ErrorAction SilentlyContinue
+                    if ($process) { $process.WaitForExit() }
+                    if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $expectedHash) {
+                        throw "The downloaded installer failed its integrity check."
+                    }
+                    $arguments = $env:SUBTITLECOMPARE_UPDATE_ARGS
+                    $run = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
+                    if ($run.ExitCode -ne 0) { throw "The installer exited with code $($run.ExitCode)." }
+                    Remove-Item -LiteralPath $errorFile -Force -ErrorAction SilentlyContinue
+                    Start-Process -FilePath $exe
+                } catch {
+                    "Update failed: $($_.Exception.Message)" | Set-Content -LiteralPath $errorFile
+                    if (Test-Path -LiteralPath $exe) {
+                        Start-Process -FilePath $exe
+                    }
+                } finally {
+                    Set-Location -LiteralPath $env:TEMP
+                    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+                }
+                """;
+            var script = Path.Combine(work, "update.ps1");
+            WriteScript(script, scriptText);
+            StartHelper(script, new Dictionary<string, string>
+            {
+                ["SUBTITLECOMPARE_UPDATE_INSTALLER"] = installer,
+                ["SUBTITLECOMPARE_UPDATE_EXE"] = exe,
+                ["SUBTITLECOMPARE_UPDATE_ARGS"] = InstallDetection.CommandLine(InstallDetection.SilentInstallArguments(dir)),
+                ["SUBTITLECOMPARE_UPDATE_SHA256"] = expectedHash,
+                ["SUBTITLECOMPARE_UPDATE_ERROR"] = Path.Combine(dir, "update-error.txt"),
+            });
+        }
+        catch
+        {
+            try { Directory.Delete(work, recursive: true); } catch { /* best effort */ }
+            throw;
+        }
+    }
+
+    /// <summary>Portable or old-style copy: swap in latest/SubtitleCompare.exe.</summary>
+    private static void SwapExe(string exe, string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var pending = Path.Combine(dir, $"{ExeFileName}.{Guid.NewGuid():N}.new");
+        var expectedHash = DownloadVerified(ExeUrl, ChecksumUrl, ExeFileName, pending);
+
         var script = Path.Combine(dir, $".SubtitleCompare-update-{Guid.NewGuid():N}.ps1");
         const string scriptText = """
             $ErrorActionPreference = "Stop"
@@ -311,10 +390,34 @@ internal static class UpdateChecker
                 Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
             }
             """;
-        using (var stream = new FileStream(script, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-        using (var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true)))
-            writer.Write(scriptText);
+        try
+        {
+            WriteScript(script, scriptText);
+            StartHelper(script, new Dictionary<string, string>
+            {
+                ["SUBTITLECOMPARE_UPDATE_PENDING"] = pending,
+                ["SUBTITLECOMPARE_UPDATE_EXE"] = exe,
+                ["SUBTITLECOMPARE_UPDATE_SHA256"] = expectedHash,
+                ["SUBTITLECOMPARE_UPDATE_ERROR"] = Path.Combine(dir, "update-error.txt"),
+            });
+        }
+        catch
+        {
+            try { File.Delete(script); } catch { /* best effort */ }
+            try { File.Delete(pending); } catch { /* best effort */ }
+            throw;
+        }
+    }
 
+    private static void WriteScript(string path, string text)
+    {
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        writer.Write(text);
+    }
+
+    private static void StartHelper(string script, Dictionary<string, string> environment)
+    {
         var start = new ProcessStartInfo
         {
             FileName = "powershell.exe",
@@ -327,21 +430,10 @@ internal static class UpdateChecker
         start.ArgumentList.Add("Bypass");
         start.ArgumentList.Add("-File");
         start.ArgumentList.Add(script);
-        start.Environment["SUBTITLECOMPARE_UPDATE_PENDING"] = pending;
-        start.Environment["SUBTITLECOMPARE_UPDATE_EXE"] = exe;
-        start.Environment["SUBTITLECOMPARE_UPDATE_SHA256"] = expectedHash;
-        start.Environment["SUBTITLECOMPARE_UPDATE_ERROR"] = errorFile;
-        start.Environment["SUBTITLECOMPARE_UPDATE_PID"] = pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        try
-        {
-            if (Process.Start(start) is null)
-                throw new InvalidOperationException("Could not start the update helper.");
-        }
-        catch
-        {
-            try { File.Delete(script); } catch { /* best effort */ }
-            try { File.Delete(pending); } catch { /* best effort */ }
-            throw;
-        }
+        foreach (var (key, value) in environment)
+            start.Environment[key] = value;
+        start.Environment["SUBTITLECOMPARE_UPDATE_PID"] = Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (Process.Start(start) is null)
+            throw new InvalidOperationException("Could not start the update helper.");
     }
 }
