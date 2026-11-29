@@ -75,6 +75,9 @@ Filename: "{app}\{#ExeName}"; Description: "Launch {#AppTitle}"; Flags: nowait p
 
 [UninstallDelete]
 Type: files; Name: "{app}\update-error.txt"
+Type: files; Name: "{app}\.SubtitleCompare-update-helper-*.exe"
+Type: files; Name: "{app}\{#ExeName}.*.new"
+Type: files; Name: "{app}\SubtitleCompare-Installer-v*.new"
 
 [Code]
 var
@@ -222,6 +225,8 @@ begin
   if DirExists(AppDir) then
   begin
     DeletePattern(AppDir + '\{#ExeName}.*.new');
+    DeletePattern(AppDir + '\SubtitleCompare-Installer-v*.new');
+    DeletePattern(AppDir + '\.SubtitleCompare-update-helper-*.exe');
     DeletePattern(AppDir + '\.SubtitleCompare-update-*.ps1');
     DeleteFile(AppDir + '\update-error.txt');
   end;
