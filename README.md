@@ -5,7 +5,7 @@
 Windows app for comparing subtitle tracks inside an MKV (or similar container).<br>
 Drop a file on the window, pick up to three tracks, and compare them side by side.
 
-App carefully directed by [Andy Rostad](https://github.com/arostad).  Released under the [MIT License](https://github.com/arostad/SubtitleCompare/blob/main/LICENSE).
+App created by [Andy Rostad](https://github.com/arostad).  Released under the [MIT License](https://github.com/arostad/SubtitleCompare/blob/main/LICENSE).
 
 <br clear="all">
 
