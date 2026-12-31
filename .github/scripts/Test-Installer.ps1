@@ -124,5 +124,25 @@ Uninstall @('/REMOVEDATA=1')
 if (Test-Path -LiteralPath $dataDir) { Fail '/REMOVEDATA=1 did not remove %LOCALAPPDATA%\SubtitleCompare' }
 if (Test-Path -LiteralPath $installedExe) { Fail 'SubtitleCompare.exe is still installed after the second uninstall' }
 
+# 4. Update-check opt-out cases (fresh install -> true; opted-out -> stays false on upgrade; silent upgrade -> keeps true)
+$updFile = Join-Path $dataDir 'check-updates-at-launch.txt'
+if (Test-Path -LiteralPath $updFile) { Remove-Item -LiteralPath $updFile -Force }
+
+# Case A: Fresh silent install enables update checks by default
+Install
+if (-not (Test-Path -LiteralPath $updFile)) { Fail 'Fresh silent install did not create check-updates-at-launch.txt' }
+elseif ((Get-Content -Raw -LiteralPath $updFile).Trim() -ne 'true') { Fail "Fresh silent install wrote '$((Get-Content -Raw -LiteralPath $updFile).Trim())', expected 'true'" }
+
+# Case B: Silent upgrade keeps enabled setting
+Install
+if ((Get-Content -Raw -LiteralPath $updFile).Trim() -ne 'true') { Fail 'Silent upgrade changed enabled update-check setting' }
+
+# Case C: User who opted out stays opted out after silent upgrade
+Set-Content -LiteralPath $updFile -Value 'false' -NoNewline
+Install
+if ((Get-Content -Raw -LiteralPath $updFile).Trim() -ne 'false') { Fail 'Silent upgrade overwrote user opt-out (expected false)' }
+
+Uninstall @('/REMOVEDATA=1')
+
 if ($errors.Count -gt 0) { throw "$($errors.Count) installer check(s) failed." }
 Write-Host 'Installer checks passed.'

@@ -83,6 +83,9 @@ Type: files; Name: "{app}\SubtitleCompare-Installer-v*.new"
 var
   RemoveDataRequested: Boolean;
   RemoveDataCheckBox: TNewCheckBox;
+  UpdatePrivacyPage: TWizardPage;
+  CheckUpdatesCheckBox: TNewCheckBox;
+  HadExistingUpdateSetting: Boolean;
 
 function CmdLineParamExists(const Value: String): Boolean;
 var
@@ -199,6 +202,75 @@ begin
     Log('Could not update UninstallString');
 end;
 
+function UpdateSettingPath: String;
+begin
+  Result := ExpandConstant('{localappdata}\{#DataDirName}\check-updates-at-launch.txt');
+end;
+
+function LoadSavedCheckUpdates(var Exists: Boolean): Boolean;
+var
+  Raw: AnsiString;
+  Trimmed: String;
+begin
+  Result := True;
+  Exists := FileExists(UpdateSettingPath);
+  if not Exists then
+    Exit;
+  if LoadStringFromFile(UpdateSettingPath, Raw) then
+  begin
+    Trimmed := Lowercase(Trim(String(Raw)));
+    if (Trimmed = 'false') or (Trimmed = '0') or (Trimmed = 'off') then
+      Result := False;
+  end;
+end;
+
+procedure SaveCheckUpdatesChoice(Enabled: Boolean);
+var
+  Dir, Value: String;
+begin
+  Dir := ExtractFileDir(UpdateSettingPath);
+  ForceDirectories(Dir);
+  if Enabled then Value := 'true' else Value := 'false';
+  SaveStringToFile(UpdateSettingPath, Value, False);
+end;
+
+procedure InitializeWizard;
+var
+  PrivacyLabel: TNewStaticText;
+  InitialChecked: Boolean;
+begin
+  InitialChecked := LoadSavedCheckUpdates(HadExistingUpdateSetting);
+
+  UpdatePrivacyPage := CreateCustomPage(
+    wpLicense,
+    'Update checks and privacy',
+    'Choose whether {#AppTitle} checks for updates automatically at launch.');
+
+  CheckUpdatesCheckBox := TNewCheckBox.Create(UpdatePrivacyPage);
+  CheckUpdatesCheckBox.Parent := UpdatePrivacyPage.Surface;
+  CheckUpdatesCheckBox.Left := 0;
+  CheckUpdatesCheckBox.Top := 0;
+  CheckUpdatesCheckBox.Width := UpdatePrivacyPage.SurfaceWidth;
+  CheckUpdatesCheckBox.Caption := 'Check for updates at launch (recommended)';
+  CheckUpdatesCheckBox.Checked := InitialChecked;
+
+  PrivacyLabel := TNewStaticText.Create(UpdatePrivacyPage);
+  PrivacyLabel.Parent := UpdatePrivacyPage.Surface;
+  PrivacyLabel.Left := 0;
+  PrivacyLabel.Top := CheckUpdatesCheckBox.Top + CheckUpdatesCheckBox.Height + ScaleY(12);
+  PrivacyLabel.Width := UpdatePrivacyPage.SurfaceWidth;
+  PrivacyLabel.WordWrap := True;
+  PrivacyLabel.AutoSize := True;
+  PrivacyLabel.Caption :=
+    'Each counted update check adds to a daily count by country and region only. ' +
+    'The app asks to be counted at most once per day; later checks that day still look for updates but are not counted. ' +
+    'Your IP address and User-Agent are never stored. To limit repeat counting, the server turns the IP address into a ' +
+    'one-way scrambled code with a daily key, keeps it for up to one day, then deletes it (at most 20 counted checks per address per day). ' +
+    'No identifiers, cookies, or telemetry are used. If the update server cannot be reached, the app asks GitHub for version.txt instead. ' +
+    'Cloudflare or GitHub sees your IP address during the connection, as with any web request. ' +
+    'Update files download from GitHub only after you choose to update, and you can change this setting anytime in the About window.';
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
@@ -206,6 +278,21 @@ begin
     PatchUninstallString;
     if not RegWriteStringValue(HKCU, UninstallRegKey, 'DisplayVersion', '{#AppVersion}') then
       Log('Could not set DisplayVersion to {#AppVersion}');
+
+    if WizardSilent then
+    begin
+      if not HadExistingUpdateSetting then
+      begin
+        if CmdLineParamExists('/CHECKUPDATES=0') then
+          SaveCheckUpdatesChoice(False)
+        else
+          SaveCheckUpdatesChoice(True);
+      end;
+    end
+    else
+    begin
+      SaveCheckUpdatesChoice(CheckUpdatesCheckBox.Checked);
+    end;
   end;
 end;
 

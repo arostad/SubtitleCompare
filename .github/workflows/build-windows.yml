@@ -338,54 +338,73 @@ jobs:
           }
           if ($peCount -lt 3) { throw "Expected at least 3 PE files under $root, found $peCount." }
 
-      # Permanent versioned release: only the installer and the Portable.
-      # `gh release create` fails if the tag exists.
-      - name: Create versioned release
+      # Permanent versioned release: only the installer and the Portable, held as a
+      # private draft until publish-release.yml publishes it.
+      # This step only creates a draft. It must not change latest or version.txt there.
+      - name: Create versioned draft release
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "v$env:VERSION"
+          $refs = @(gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if ($LASTEXITCODE -ne 0) { throw "Could not check for tag $tag." }
+          if ($refs -ccontains "refs/tags/$tag") { throw "Tag $tag already exists; not creating another release." }
+          $existing = @(gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not list releases.' }
+          if ($existing -contains $tag) { throw "Release $tag already exists; not creating another release." }
+
           $installer = "SubtitleCompare-Installer-v$env:VERSION.exe"
+          $files = @($installer, "$installer.sha256", 'SubtitleCompare-Portable.exe', 'SubtitleCompare-Portable.exe.sha256')
+          foreach ($f in @($files + @('SubtitleCompare.exe', 'SubtitleCompare.exe.sha256', 'version.txt'))) {
+            if (-not (Test-Path -LiteralPath "release/$f" -PathType Leaf)) { throw "Missing build file $f." }
+          }
+          foreach ($name in @('SubtitleCompare.exe', $installer, 'SubtitleCompare-Portable.exe')) {
+            $hash = (Get-FileHash -LiteralPath "release/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+            $recorded = [IO.File]::ReadAllText((Join-Path (Get-Location) "release/$name.sha256"))
+            if ($recorded -cne "$hash  $name") { throw "$name failed its SHA-256 check." }
+          }
+          $exeHash = (Get-FileHash -LiteralPath release/SubtitleCompare.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $portableHash = (Get-FileHash -LiteralPath release/SubtitleCompare-Portable.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($exeHash -cne $portableHash) { throw 'SubtitleCompare.exe and SubtitleCompare-Portable.exe are not identical.' }
+          if ([IO.File]::ReadAllText((Join-Path (Get-Location) 'release/version.txt')) -cne $env:VERSION) { throw 'version.txt does not match the release version.' }
+
           $notes = "Subtitle Compare $env:VERSION. Install with ``$installer``, or run ``SubtitleCompare-Portable.exe`` without installing. Keep ffmpeg on PATH. This release is permanent; for the newest version use the [Latest release](https://github.com/$env:GITHUB_REPOSITORY/releases/latest)."
           gh release create "v$env:VERSION" -R $env:GITHUB_REPOSITORY `
-            --target $env:GITHUB_SHA --latest=false `
+            --draft --target $env:GITHUB_SHA --latest=false `
             --title "Subtitle Compare $env:VERSION" `
             --notes $notes `
             "release/SubtitleCompare-Installer-v$env:VERSION.exe" "release/SubtitleCompare-Installer-v$env:VERSION.exe.sha256" `
             release/SubtitleCompare-Portable.exe release/SubtitleCompare-Portable.exe.sha256
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      # Rolling pointer used by the in-app updater and README links. Keeps
-      # SubtitleCompare.exe and version.txt so already-installed old versions
-      # still update. version.txt goes last so no client sees the new version
-      # before its files. Then anything else (older installers, retired files)
-      # is removed from Latest.
-      - name: Point Latest release at this version
+      - name: Print and verify draft asset SHA-256 values
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "v$env:VERSION"
+          $json = @(gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | @json')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the draft release.' }
+          $drafts = @($json | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.tag_name -ceq $tag })
+          if ($drafts.Count -ne 1) { throw "Expected one draft release $tag, found $($drafts.Count)." }
+          $draft = $drafts[0]
+          if ($draft.draft -ne $true) { throw "$tag is not a draft." }
           $installer = "SubtitleCompare-Installer-v$env:VERSION.exe"
-          $order = @(
-            $installer, "$installer.sha256",
-            'SubtitleCompare-Portable.exe', 'SubtitleCompare-Portable.exe.sha256',
-            'SubtitleCompare.exe', 'SubtitleCompare.exe.sha256',
-            'version.txt'
-          )
-          foreach ($f in $order) {
-            gh release upload latest "release/$f" --clobber -R $env:GITHUB_REPOSITORY
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $files = @($installer, "$installer.sha256", 'SubtitleCompare-Portable.exe', 'SubtitleCompare-Portable.exe.sha256')
+          $stored = @($draft.assets | ForEach-Object { [string]$_.name })
+          if ($stored.Count -ne $files.Count) { throw 'Draft release has missing or unexpected assets.' }
+          foreach ($f in $files) {
+            if ($stored -cnotcontains $f) { throw "Draft release is missing $f." }
           }
-          $assets = @(gh release view latest -R $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name')
-          if ($LASTEXITCODE -ne 0) { throw 'Could not list Latest release assets.' }
-          foreach ($name in $assets) {
-            if ($order -notcontains $name) {
-              "Removing stale Latest asset $name"
-              gh release delete-asset latest $name -R $env:GITHUB_REPOSITORY --yes
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
+          gh release download $tag -R $env:GITHUB_REPOSITORY --dir ./draft-check
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the draft release assets.' }
+          foreach ($f in $files) {
+            $path = Join-Path ./draft-check $f
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Downloaded draft asset $f is missing." }
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            "draft $tag SHA-256 $hash  $f"
+            $local = (Get-FileHash -LiteralPath (Join-Path ./release $f) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($hash -cne $local) { throw "Draft asset $f differs from the signed build." }
           }
-          $notes = "Subtitle Compare $env:VERSION (always the newest version). **Install:** download ``$installer``. **Portable:** ``SubtitleCompare-Portable.exe`` runs without installing. Keep ffmpeg on PATH. Every version also has its own permanent v-tag release."
-          gh release edit latest -R $env:GITHUB_REPOSITORY --title "Latest" --notes $notes
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $latestTag = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
-          if ($LASTEXITCODE -ne 0 -or $latestTag -ne 'latest') { throw "GitHub Latest release is '$latestTag', expected 'latest'." }
 
       - name: Delete build artifact
         shell: pwsh

@@ -7,14 +7,12 @@ using SubtitleCompare.Core.Ui;
 namespace SubtitleCompare.App.Ocr;
 
 /// <summary>
-/// Downloads Tesseract LSTM <c>traineddata</c> into
-/// <c>%LOCALAPPDATA%\SubtitleCompare\tessdata</c> on first use.
+/// Downloads Tesseract LSTM <c>traineddata</c> from a pinned commit into
+/// <c>%LOCALAPPDATA%\SubtitleCompare\tessdata</c> on first use and verifies its
+/// SHA-256 against <see cref="TessdataChecksums"/> (fail closed).
 /// </summary>
 internal static class TessdataStore
 {
-    private const string DownloadBase =
-        "https://github.com/tesseract-ocr/tessdata/raw/main/";
-
     private static readonly HttpClient Http = CreateClient();
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
@@ -44,9 +42,16 @@ internal static class TessdataStore
                 return language;
             }
 
-            status?.Report(LoadSteps.DownloadingOcrData(TessLanguage.DisplayName(language)));
-            if (await TryDownloadAsync(language, cancellationToken).ConfigureAwait(false))
-                return language;
+            if (TessdataChecksums.TryGetExpectedSha256(language, out _))
+            {
+                status?.Report(LoadSteps.DownloadingOcrData(TessLanguage.DisplayName(language)));
+                if (await TryDownloadAsync(language, cancellationToken).ConfigureAwait(false))
+                    return language;
+            }
+            else
+            {
+                DebugLog.Error($"tessdata {language} has no pinned SHA-256 checksum; refusing unverified download");
+            }
 
             if (!string.Equals(language, TessLanguage.Default, StringComparison.OrdinalIgnoreCase))
             {
@@ -59,7 +64,7 @@ internal static class TessdataStore
             }
 
             throw new InvalidOperationException(
-                "Could not download OCR language data. Check your internet connection and try again.");
+                "Could not download verified OCR language data. Check your internet connection and try again.");
         }
         finally
         {
@@ -70,7 +75,9 @@ internal static class TessdataStore
     public static bool HasLanguage(string language)
     {
         var path = LanguagePath(language);
-        return File.Exists(path) && new FileInfo(path).Length > 50_000;
+        return File.Exists(path)
+            && new FileInfo(path).Length > 50_000
+            && TessdataChecksums.VerifyFile(path, language);
     }
 
     internal static string LanguagePath(string language) =>
@@ -78,11 +85,17 @@ internal static class TessdataStore
 
     private static async Task<bool> TryDownloadAsync(string language, CancellationToken cancellationToken)
     {
+        if (!TessdataChecksums.TryGetExpectedSha256(language, out _))
+        {
+            DebugLog.Error($"tessdata download refused for unpinned language {language}");
+            return false;
+        }
+
         var dest = LanguagePath(language);
         var tmp = dest + ".tmp";
         try
         {
-            var url = DownloadBase + language + ".traineddata";
+            var url = TessdataChecksums.DownloadBase + language + ".traineddata";
             using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
@@ -104,8 +117,15 @@ internal static class TessdataStore
                 return false;
             }
 
+            if (!TessdataChecksums.VerifyFile(tmp, language))
+            {
+                TryDelete(tmp);
+                DebugLog.Error($"tessdata download failed SHA-256 verification for {language}");
+                return false;
+            }
+
             File.Move(tmp, dest, overwrite: true);
-            DebugLog.Info($"downloaded tessdata {language} ({new FileInfo(dest).Length} bytes)");
+            DebugLog.Info($"downloaded verified tessdata {language} ({new FileInfo(dest).Length} bytes)");
             return true;
         }
         catch (OperationCanceledException)

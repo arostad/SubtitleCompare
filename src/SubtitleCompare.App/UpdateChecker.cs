@@ -74,9 +74,9 @@ internal static class UpdateChecker
         return $"{url}{sep}t={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
     }
 
-    private static HttpResponseMessage GetTrusted(string url, HashSet<string> hosts)
+    private static HttpResponseMessage GetTrusted(string url, HashSet<string> hosts, bool appendTimestamp = true)
     {
-        var current = new Uri(FreshUrl(url), UriKind.Absolute);
+        var current = new Uri(appendTimestamp ? FreshUrl(url) : url, UriKind.Absolute);
         for (var redirect = 0; ; redirect++)
         {
             EnsureTrustedUri(current, hosts);
@@ -160,6 +160,7 @@ internal static class UpdateChecker
                 var expectedHash = ReadChecksum(checksumUrl, checksumFileName);
                 DownloadFile(url, destination);
                 UpdateHelper.VerifyFile(destination, expectedHash);
+                AuthenticodeVerifier.Verify(destination);
                 return expectedHash;
             }
             catch when (attempt < 2)
@@ -211,8 +212,30 @@ internal static class UpdateChecker
 
     public static UpdateInfo Check()
     {
-        if (TryReadVersion(WorkerVersionUrl, out var remoteText, out var remote, out _)
-            || TryReadVersion(VersionUrl, out remoteText, out remote, out var error))
+        if (UpdateSettings.IsUpdatePingSkipped())
+        {
+            return new UpdateInfo { RemoteVersion = "", IsNewer = false };
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var shouldCount = UpdateSettings.ShouldCountToday(today);
+        var workerUrl = UpdateSettings.BuildWorkerVersionUrl(
+            WorkerVersionUrl,
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            shouldCount);
+
+        if (TryReadVersion(workerUrl, out var remoteText, out var remote, out _, appendTimestamp: false))
+        {
+            if (shouldCount)
+                UpdateSettings.RecordCountedToday(today);
+            return new UpdateInfo
+            {
+                RemoteVersion = remoteText,
+                IsNewer = remote > AppVersion.Parsed,
+            };
+        }
+
+        if (TryReadVersion(VersionUrl, out remoteText, out remote, out var error, appendTimestamp: true))
         {
             return new UpdateInfo
             {
@@ -228,14 +251,15 @@ internal static class UpdateChecker
         string url,
         out string remoteText,
         out Version remote,
-        out string error)
+        out string error,
+        bool appendTimestamp = true)
     {
         remoteText = "";
         remote = new Version();
         error = "";
         try
         {
-            using var response = GetTrusted(url, TrustedVersionHosts);
+            using var response = GetTrusted(url, TrustedVersionHosts, appendTimestamp);
             response.EnsureSuccessStatusCode();
             var body = response.Content.ReadAsStringAsync().GetAwaiter().GetResult()?.Trim();
             if (string.IsNullOrWhiteSpace(body))
@@ -330,6 +354,7 @@ internal static class UpdateChecker
             request = UpdateHelper.Parse(args);
             WaitForParent(request.ParentPid);
             UpdateHelper.VerifyFile(request.Pending, request.Sha256);
+            AuthenticodeVerifier.Verify(request.Pending);
             if (request.Mode == HelperMode.ReplaceExe)
                 UpdateHelper.ReplaceTarget(request.Pending, request.Target, RealUpdateFileSystem.Instance, Thread.Sleep);
             else

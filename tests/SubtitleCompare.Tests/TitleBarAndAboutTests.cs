@@ -99,6 +99,20 @@ public class TitleBarAndAboutTests
         Assert.Equal("https://github.com/arostad/SubtitleCompare/blob/main/LICENSE", AboutInfo.LicenseUrl);
         Assert.Equal("https://github.com/arostad/SubtitleCompare", AboutInfo.ProjectUrl);
         Assert.Equal("Version 1.2.3", AboutInfo.VersionLine("1.2.3"));
+        Assert.Equal("Check for updates at launch (recommended)", AboutInfo.CheckUpdatesAtLaunchLabel);
+        Assert.Contains("country and region", AboutInfo.UpdatePrivacyDisclaimer);
+        Assert.DoesNotContain("country only", AboutInfo.UpdatePrivacyDisclaimer, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("state or province", AboutInfo.UpdatePrivacyDisclaimer, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(Environment.NewLine, AboutInfo.Tagline);
+    }
+
+    [Fact]
+    public void About_window_uses_normal_close_button_and_has_update_opt_out_and_disclaimer()
+    {
+        var xaml = File.ReadAllText(Path.Combine(FindAppDir(), "AboutWindow.xaml"));
+        Assert.DoesNotContain("AccentButton", xaml);
+        Assert.Contains("CheckUpdatesAtLaunchCheckBox", xaml);
+        Assert.Contains("UpdatePrivacyDisclaimer", xaml);
     }
 
     [Fact]

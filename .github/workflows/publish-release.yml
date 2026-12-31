@@ -1,0 +1,235 @@
+name: Publish draft release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version of the approved draft release, for example 1.1.35"
+        required: true
+        type: string
+      installer_sha256:
+        description: "Scanned SHA-256 of SubtitleCompare-Installer-v<ver>.exe"
+        required: true
+        type: string
+      installer_checksum_sha256:
+        description: "Scanned SHA-256 of the installer's .sha256 file"
+        required: true
+        type: string
+      portable_sha256:
+        description: "Scanned SHA-256 of SubtitleCompare-Portable.exe"
+        required: true
+        type: string
+      portable_checksum_sha256:
+        description: "Scanned SHA-256 of SubtitleCompare-Portable.exe.sha256"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-draft-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Run only after the signed files pass the Bitdefender scan and signature
+    # check, and both gilfoyle and Andy have approved. Never rebuilds or re-signs.
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      APPROVED_INSTALLER_SHA256: ${{ inputs.installer_sha256 }}
+      APPROVED_INSTALLER_CHECKSUM_SHA256: ${{ inputs.installer_checksum_sha256 }}
+      APPROVED_PORTABLE_SHA256: ${{ inputs.portable_sha256 }}
+      APPROVED_PORTABLE_CHECKSUM_SHA256: ${{ inputs.portable_checksum_sha256 }}
+    steps:
+      # Fail closed: every asset must exist and match its recorded SHA-256.
+      # No release is published or edited before this and the signature check pass.
+      - name: Download and verify draft release assets
+        id: verify
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:VERSION -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$') { throw "Version '$env:VERSION' is not a plain release version." }
+          $tag = "v$env:VERSION"
+          $approvedInputs = [ordered]@{
+            "SubtitleCompare-Installer-v$env:VERSION.exe" = $env:APPROVED_INSTALLER_SHA256
+            "SubtitleCompare-Installer-v$env:VERSION.exe.sha256" = $env:APPROVED_INSTALLER_CHECKSUM_SHA256
+            "SubtitleCompare-Portable.exe" = $env:APPROVED_PORTABLE_SHA256
+            "SubtitleCompare-Portable.exe.sha256" = $env:APPROVED_PORTABLE_CHECKSUM_SHA256
+          }
+          $approved = @{}
+          foreach ($f in $approvedInputs.Keys) {
+            $value = [string]$approvedInputs[$f]
+            if ([string]::IsNullOrEmpty($value) -or $value -cnotmatch '^[0-9a-fA-F]{64}\z') {
+              throw "Approved SHA-256 input for $f is missing or malformed; not publishing."
+            }
+            $approved[$f] = $value.ToLowerInvariant()
+          }
+
+          $json = @(gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | @json')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not list releases.' }
+          $all = @($json | ForEach-Object { $_ | ConvertFrom-Json })
+          $found = @($all | Where-Object { $_.tag_name -ceq $tag })
+          if ($found.Count -ne 1) { throw "Expected one release for $tag, found $($found.Count)." }
+          $rel = $found[0]
+          if ($rel.draft -ne $true) { throw "$tag is not a draft; refusing to publish it again." }
+          if ($rel.prerelease) { throw "$tag is a prerelease." }
+
+          $rolling = @($all | Where-Object { $_.tag_name -ceq 'latest' -and -not $_.draft })
+          if ($rolling.Count -ne 1) { throw 'Could not find the rolling latest release.' }
+
+          $installer = "SubtitleCompare-Installer-v$env:VERSION.exe"
+          $binaries = @($installer, 'SubtitleCompare-Portable.exe')
+          $expected = @($installer, "$installer.sha256", 'SubtitleCompare-Portable.exe', 'SubtitleCompare-Portable.exe.sha256')
+          $assets = @($rel.assets)
+          if ($assets.Count -ne $expected.Count) { throw "Draft $tag has missing or unexpected assets; not publishing." }
+          foreach ($f in $expected) {
+            $match = @($assets | Where-Object { $_.name -ceq $f })
+            if ($match.Count -ne 1) { throw "Draft $tag is missing $f; not publishing." }
+            if ($match[0].state -ne 'uploaded' -or [long]$match[0].size -le 0) { throw "Draft asset $f is empty or incomplete; not publishing." }
+            if ([string]$match[0].digest -cne "sha256:$($approved[$f])") { throw "$f does not match the approved SHA-256; not publishing." }
+          }
+
+          if (Test-Path ./release) { throw 'The release download directory already exists; not publishing.' }
+          gh release download $tag -R $env:GITHUB_REPOSITORY --dir ./release
+          if ($LASTEXITCODE -ne 0) { throw "Could not download draft $tag; not publishing." }
+          if (-not (Test-Path ./release -PathType Container)) { throw 'No draft assets were downloaded; not publishing.' }
+          $root = (Resolve-Path ./release).Path
+
+          foreach ($f in $expected) {
+            $path = Join-Path $root $f
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Downloaded asset $f is missing; not publishing." }
+            $asset = $assets | Where-Object { $_.name -ceq $f }
+            if ((Get-Item -LiteralPath $path).Length -ne [long]$asset.size) { throw "Downloaded asset $f has the wrong size; not publishing." }
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($hash -cne $approved[$f]) { throw "$f does not match the approved SHA-256; not publishing." }
+            if ([string]$asset.digest -cne "sha256:$hash") { throw "$f failed its SHA-256 check against GitHub's stored digest; not publishing." }
+          }
+          if (@(Get-ChildItem -LiteralPath $root -Force).Count -ne $expected.Count) { throw 'Unexpected downloaded files; not publishing.' }
+
+          foreach ($name in $binaries) {
+            $path = Join-Path $root $name
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            $recorded = [IO.File]::ReadAllText((Join-Path $root "$name.sha256"))
+            if ($recorded -cne "$hash  $name") { throw "$name failed its SHA-256 check; not publishing." }
+          }
+          foreach ($f in $expected) {
+            $hash = (Get-FileHash -LiteralPath (Join-Path $root $f) -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$tag SHA-256 $hash  $f"
+          }
+
+          $current = (gh release download latest -R $env:GITHUB_REPOSITORY -p version.txt -O - | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $current -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$') { throw 'Could not read the current latest version; not publishing.' }
+          if ([version]$env:VERSION -le [version]$current) { throw "$tag is not newer than the current latest version $current; not publishing." }
+
+          # The draft job verified that the signed SubtitleCompare.exe and the Portable are identical.
+          Copy-Item -LiteralPath (Join-Path $root 'SubtitleCompare-Portable.exe') -Destination (Join-Path $root 'SubtitleCompare.exe')
+          $exeHash = (Get-FileHash -LiteralPath (Join-Path $root 'SubtitleCompare.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+          $portableHash = (Get-FileHash -LiteralPath (Join-Path $root 'SubtitleCompare-Portable.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($exeHash -cne $portableHash) { throw 'SubtitleCompare.exe failed its SHA-256 check; not publishing.' }
+          $utf8 = [Text.UTF8Encoding]::new($false)
+          [IO.File]::WriteAllText((Join-Path $root 'SubtitleCompare.exe.sha256'), "$exeHash  SubtitleCompare.exe", $utf8)
+          [IO.File]::WriteAllText((Join-Path $root 'version.txt'), $env:VERSION, $utf8)
+
+          "RELEASE_ID=$($rel.id)" >> $env:GITHUB_ENV
+          "ROLLING_RELEASE_ID=$($rolling[0].id)" >> $env:GITHUB_ENV
+
+      - name: Verify approved files are signed
+        id: signatures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RELEASE_ID -cnotmatch '^[0-9]+$') { throw 'Draft assets were not verified; not publishing.' }
+          foreach ($name in @('SubtitleCompare.exe', 'SubtitleCompare-Portable.exe', "SubtitleCompare-Installer-v$env:VERSION.exe")) {
+            $path = Join-Path ./release $name
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "$name is missing; not publishing." }
+            $sig = Get-AuthenticodeSignature -FilePath $path
+            if ($sig.Status -ne 'Valid' -or [string]$sig.SignerCertificate.Subject -notmatch 'CN=Andrew Rostad') {
+              throw "$name does not have a valid signature from Andrew Rostad; not publishing."
+            }
+          }
+
+      - name: Publish draft release
+        if: success() && steps.verify.outcome == 'success' && steps.signatures.outcome == 'success'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($name in @("SubtitleCompare-Installer-v$env:VERSION.exe", 'SubtitleCompare-Portable.exe', 'SubtitleCompare.exe')) {
+            $path = Join-Path ./release $name
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or -not (Test-Path -LiteralPath "$path.sha256" -PathType Leaf)) {
+              throw "$name or its checksum is missing; not publishing."
+            }
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            $recorded = [IO.File]::ReadAllText((Join-Path (Get-Location) "release/$name.sha256"))
+            if ($recorded -cne "$hash  $name") { throw "$name failed its SHA-256 check; not publishing." }
+          }
+          # Recheck the approved hashes immediately before the first write.
+          $approved = @{}
+          $approved["SubtitleCompare-Installer-v$env:VERSION.exe"] = ([string]$env:APPROVED_INSTALLER_SHA256).ToLowerInvariant()
+          $approved["SubtitleCompare-Installer-v$env:VERSION.exe.sha256"] = ([string]$env:APPROVED_INSTALLER_CHECKSUM_SHA256).ToLowerInvariant()
+          $approved["SubtitleCompare-Portable.exe"] = ([string]$env:APPROVED_PORTABLE_SHA256).ToLowerInvariant()
+          $approved["SubtitleCompare-Portable.exe.sha256"] = ([string]$env:APPROVED_PORTABLE_CHECKSUM_SHA256).ToLowerInvariant()
+          foreach ($f in $approved.Keys) {
+            if ([string]$approved[$f] -cnotmatch '^[0-9a-f]{64}\z') { throw "Approved SHA-256 input for $f is missing or malformed; not publishing." }
+            $p = Join-Path ./release $f
+            if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { throw "$f is missing; not publishing." }
+            if ((Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant() -cne $approved[$f]) { throw "$f does not match the approved SHA-256; not publishing." }
+          }
+          if ((Get-FileHash -LiteralPath ./release/SubtitleCompare.exe -Algorithm SHA256).Hash.ToLowerInvariant() -cne $approved['SubtitleCompare-Portable.exe']) { throw 'SubtitleCompare.exe does not match the approved SHA-256; not publishing.' }
+          # Confirm the remote draft has not changed since verification.
+          $remote = gh api "repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_ID" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not recheck the draft release; not publishing.' }
+          if ($remote.draft -ne $true -or $remote.tag_name -cne "v$env:VERSION") { throw 'Release is no longer the verified draft; not publishing.' }
+          $files = @("SubtitleCompare-Installer-v$env:VERSION.exe", "SubtitleCompare-Installer-v$env:VERSION.exe.sha256", 'SubtitleCompare-Portable.exe', 'SubtitleCompare-Portable.exe.sha256')
+          if (@($remote.assets).Count -ne $files.Count) { throw 'Draft assets changed after verification; not publishing.' }
+          foreach ($f in $files) {
+            $match = @($remote.assets | Where-Object { $_.name -ceq $f })
+            if ($match.Count -ne 1) { throw "Draft is missing $f; not publishing." }
+            $hash = (Get-FileHash -LiteralPath (Join-Path ./release $f) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ([string]$match[0].digest -cne "sha256:$($approved[$f])") { throw "$f does not match the approved SHA-256; not publishing." }
+            if ([string]$match[0].digest -cne "sha256:$hash") { throw "$f failed its SHA-256 check; not publishing." }
+          }
+
+          gh api -X PATCH "repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_ID" -F draft=false -f make_latest=false --silent
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Rolling pointer used by the in-app updater and README links. Keeps
+      # SubtitleCompare.exe and version.txt so already-installed old versions
+      # still update. version.txt goes last so no client sees the new version
+      # before its files. Then anything else (older installers, retired files)
+      # is removed from Latest.
+      - name: Point Latest release at this version
+        if: success() && steps.verify.outcome == 'success' && steps.signatures.outcome == 'success'
+        shell: pwsh
+        run: |
+          $installer = "SubtitleCompare-Installer-v$env:VERSION.exe"
+          $order = @(
+            $installer, "$installer.sha256",
+            'SubtitleCompare-Portable.exe', 'SubtitleCompare-Portable.exe.sha256',
+            'SubtitleCompare.exe', 'SubtitleCompare.exe.sha256',
+            'version.txt'
+          )
+          foreach ($f in $order) {
+            gh release upload latest "release/$f" --clobber -R $env:GITHUB_REPOSITORY
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $assets = @(gh release view latest -R $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not list Latest release assets.' }
+          foreach ($name in $assets) {
+            if ($order -notcontains $name) {
+              "Removing stale Latest asset $name"
+              gh release delete-asset latest $name -R $env:GITHUB_REPOSITORY --yes
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          $notes = "Subtitle Compare $env:VERSION (always the newest version). **Install:** download ``$installer``. **Portable:** ``SubtitleCompare-Portable.exe`` runs without installing. Keep ffmpeg on PATH. Every version also has its own permanent v-tag release."
+          gh release edit latest -R $env:GITHUB_REPOSITORY --title "Latest" --notes $notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Keep the rolling `latest` release as GitHub's Latest, which the README links to.
+          gh api -X PATCH "repos/$env:GITHUB_REPOSITORY/releases/$env:ROLLING_RELEASE_ID" -f make_latest=true --silent
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $latestTag = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
+          if ($LASTEXITCODE -ne 0 -or $latestTag -ne 'latest') { throw "GitHub Latest release is '$latestTag', expected 'latest'." }
