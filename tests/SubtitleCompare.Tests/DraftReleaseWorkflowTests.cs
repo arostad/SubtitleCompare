@@ -88,4 +88,46 @@ public class DraftReleaseWorkflowTests
         Assert.DoesNotContain("continue-on-error", publish);
         Assert.DoesNotContain("failure()", publish);
     }
+
+    [Fact]
+    public void Publish_requires_approved_hashes_and_only_marks_rolling_release_latest_after_uploads()
+    {
+        var publish = ReadWorkflow("publish-release.yml");
+        var firstWrite = publish.IndexOf("gh api -X PATCH", StringComparison.Ordinal);
+        Assert.True(firstWrite >= 0);
+
+        foreach (var pair in new[]
+        {
+            ("installer_sha256", "APPROVED_INSTALLER_SHA256"),
+            ("installer_checksum_sha256", "APPROVED_INSTALLER_CHECKSUM_SHA256"),
+            ("portable_sha256", "APPROVED_PORTABLE_SHA256"),
+            ("portable_checksum_sha256", "APPROVED_PORTABLE_CHECKSUM_SHA256")
+        })
+        {
+            Assert.Matches(@"\n      " + pair.Item1 + ":\n        description: [^\n]+\n        required: true\n        type: string\n", publish);
+            Assert.Contains(pair.Item2 + ": ${{ " + "inputs." + pair.Item1 + " }}", publish);
+            var uses = publish.IndexOf("$env:" + pair.Item2, StringComparison.Ordinal);
+            Assert.True(uses >= 0 && uses < firstWrite, pair.Item2);
+        }
+
+        Assert.Contains("Approved SHA-256 input", publish);
+        var initial = publish.IndexOf("does not match the approved SHA-256", StringComparison.Ordinal);
+        var publishStep = publish.IndexOf("- name: Publish draft release", StringComparison.Ordinal);
+        Assert.True(initial >= 0 && initial < publishStep);
+        var finalCheck = publish.IndexOf("does not match the approved SHA-256", publishStep, StringComparison.Ordinal);
+        Assert.True(finalCheck > publishStep && finalCheck < firstWrite);
+
+        const string publishDraft = "gh api -X PATCH \"repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_ID\" -F draft=false -f make_latest=false --silent";
+        const string markRolling = "gh api -X PATCH \"repos/$env:GITHUB_REPOSITORY/releases/$env:ROLLING_RELEASE_ID\" -f make_latest=true --silent";
+        Assert.Contains(publishDraft, publish);
+        Assert.Single(Regex.Matches(publish, "make_latest=true"));
+        var uploads = publish.IndexOf("gh release upload latest", StringComparison.Ordinal);
+        var mark = publish.IndexOf(markRolling, StringComparison.Ordinal);
+        Assert.True(uploads >= 0 && mark > uploads);
+        var uploadBlock = publish[uploads..mark];
+        Assert.Contains("if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }", uploadBlock);
+
+        Assert.DoesNotContain("actions:", publish);
+        Assert.Contains("permissions:\n  contents: write\n\nconcurrency:", publish);
+    }
 }
