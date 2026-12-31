@@ -5,6 +5,7 @@ using System.Windows.Navigation;
 using Microsoft.Win32;
 using SubtitleCompare.App.Diagnostics;
 using SubtitleCompare.Core.Diagnostics;
+using SubtitleCompare.Core.Releases;
 using SubtitleCompare.Core.Ui;
 
 namespace SubtitleCompare.App;
@@ -12,6 +13,7 @@ namespace SubtitleCompare.App;
 public partial class AboutWindow : Window
 {
     public bool UpdateWasInstalled { get; private set; }
+    private bool _initializing = true;
 
     public AboutWindow()
     {
@@ -20,10 +22,19 @@ public partial class AboutWindow : Window
         ProjectLink.NavigateUri = new Uri(AboutInfo.ProjectUrl);
         CreditLink.NavigateUri = new Uri(AboutInfo.CreditUrl);
         LicenseLink.NavigateUri = new Uri(AboutInfo.LicenseUrl);
+        CheckUpdatesAtLaunchCheckBox.IsChecked = UpdateSettings.LoadCheckAtLaunch();
         DebugPrivacyNote.Text = DebugReport.PrivacyNote;
+        _initializing = false;
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e) => Theme.AttachCaption(this);
+
+    private void OnCheckUpdatesAtLaunchChanged(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+            return;
+        UpdateSettings.SaveCheckAtLaunch(CheckUpdatesAtLaunchCheckBox.IsChecked == true);
+    }
 
     private void SetStatus(string? text)
     {

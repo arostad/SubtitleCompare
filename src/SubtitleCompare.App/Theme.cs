@@ -1,3 +1,4 @@
+using ThemeMode = SubtitleCompare.Core.Ui.ThemeMode;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -11,23 +12,23 @@ using SubtitleCompare.Core.Ui;
 namespace SubtitleCompare.App;
 
 /// <summary>
-/// Follows Windows AppsUseLightTheme unless the user has saved a Light/Dark
-/// override in <c>%LOCALAPPDATA%\SubtitleCompare\theme.txt</c>. Keeps brushes
-/// and every window's DWM title bar in sync.
+/// Defaults to Dark and supports Dark / Light / Auto persisted in
+/// <c>%LOCALAPPDATA%\SubtitleCompare\theme.txt</c>. Auto follows Windows
+/// AppsUseLightTheme; Dark and Light hold regardless of the OS setting.
+/// Keeps brushes and every window's DWM title bar in sync.
 /// </summary>
 internal static class Theme
 {
-    public static bool IsAppsLight { get; private set; } = true;
+    public static bool IsAppsLight { get; private set; } = false;
 
-    public static bool HasOverride { get; private set; }
+    public static ThemeMode Mode { get; private set; } = ThemeMode.Dark;
 
     public static event EventHandler? Changed;
 
     public static void Initialize()
     {
-        var saved = ThemePreference.Load();
-        HasOverride = saved is not null;
-        Apply(ThemePreference.Resolve(saved, ReadAppsUseLightTheme()));
+        Mode = ThemePreference.LoadMode();
+        Apply(ThemePreference.Resolve(Mode, ReadAppsUseLightTheme()));
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
     }
@@ -37,12 +38,13 @@ internal static class Theme
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
     }
 
-    public static void Toggle()
+    public static void Cycle() => SetMode(ThemePreference.Cycle(Mode));
+
+    public static void SetMode(ThemeMode mode)
     {
-        var next = ThemePreference.Toggle(IsAppsLight);
-        HasOverride = true;
-        ThemePreference.Save(next);
-        Apply(next);
+        Mode = mode;
+        ThemePreference.SaveMode(mode);
+        Apply(ThemePreference.Resolve(mode, ReadAppsUseLightTheme()));
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
@@ -58,7 +60,7 @@ internal static class Theme
 
         app.Dispatcher.Invoke(() =>
         {
-            if (HasOverride || light == IsAppsLight)
+            if (Mode != ThemeMode.Auto || light == IsAppsLight)
             {
                 // Accent or title bar settings may have changed; keep our caption colors.
                 ApplyCaptionToAll();
@@ -82,10 +84,10 @@ internal static class Theme
         }
         catch
         {
-            // fall through to light
+            // fall through to dark
         }
 
-        return true;
+        return false;
     }
 
     public static void Apply(bool light)

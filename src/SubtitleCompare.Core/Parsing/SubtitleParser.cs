@@ -7,6 +7,8 @@ namespace SubtitleCompare.Core.Parsing;
 /// </summary>
 public static class SubtitleParser
 {
+    public const long MaxFileBytes = 50L * 1024 * 1024;
+
     public static ParsedSubtitles Parse(string content, string? fileNameOrPath = null)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -19,8 +21,21 @@ public static class SubtitleParser
         };
     }
 
+    public static void EnsureWithinSizeLimit(string path, long maxBytes = MaxFileBytes)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var info = new FileInfo(path);
+        if (info.Exists && info.Length > maxBytes)
+        {
+            var limitMb = Math.Max(1, maxBytes / (1024 * 1024));
+            throw new InvalidOperationException(
+                $"Subtitle file is too large to open (limit is {limitMb} MB).");
+        }
+    }
+
     public static ParsedSubtitles ParseFile(string path)
     {
+        EnsureWithinSizeLimit(path);
         var content = File.ReadAllText(path);
         return Parse(content, path);
     }

@@ -1,9 +1,16 @@
 namespace SubtitleCompare.Core.Ui;
 
+public enum ThemeMode
+{
+    Dark,
+    Light,
+    Auto,
+}
+
 /// <summary>
-/// Optional Light/Dark override stored as a one-word file under
-/// <c>%LOCALAPPDATA%\SubtitleCompare\theme.txt</c>. Missing or unreadable
-/// means follow the OS theme.
+/// Persists the user's Dark / Light / Auto theme choice under
+/// <c>%LOCALAPPDATA%\SubtitleCompare\theme.txt</c>. Defaults to Dark when
+/// missing or unreadable; preserves existing "light" / "dark" files on upgrade.
 /// </summary>
 public static class ThemePreference
 {
@@ -15,38 +22,55 @@ public static class ThemePreference
 
     public static string DefaultFilePath => Path.Combine(DefaultDirectory, FileName);
 
-    /// <summary>true = light, false = dark, null = follow the OS.</summary>
-    public static bool? Load(string? filePath = null)
+    public static ThemeMode LoadMode(string? filePath = null)
     {
         var path = filePath ?? DefaultFilePath;
         try
         {
             if (!File.Exists(path))
-                return null;
+                return ThemeMode.Dark;
             var text = File.ReadAllText(path).Trim();
             if (text.Equals("light", StringComparison.OrdinalIgnoreCase))
-                return true;
+                return ThemeMode.Light;
             if (text.Equals("dark", StringComparison.OrdinalIgnoreCase))
-                return false;
+                return ThemeMode.Dark;
+            if (text.Equals("auto", StringComparison.OrdinalIgnoreCase))
+                return ThemeMode.Auto;
         }
         catch
         {
-            // follow the OS
+            // default to Dark
         }
 
-        return null;
+        return ThemeMode.Dark;
     }
 
-    public static void Save(bool light, string? filePath = null)
+    public static void SaveMode(ThemeMode mode, string? filePath = null)
     {
         var path = filePath ?? DefaultFilePath;
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
-        File.WriteAllText(path, light ? "light" : "dark");
+        var value = mode switch
+        {
+            ThemeMode.Light => "light",
+            ThemeMode.Auto => "auto",
+            _ => "dark",
+        };
+        File.WriteAllText(path, value);
     }
 
-    public static bool Resolve(bool? saved, bool osIsLight) => saved ?? osIsLight;
+    public static bool Resolve(ThemeMode mode, bool osIsLight) => mode switch
+    {
+        ThemeMode.Light => true,
+        ThemeMode.Auto => osIsLight,
+        _ => false,
+    };
 
-    public static bool Toggle(bool currentIsLight) => !currentIsLight;
+    public static ThemeMode Cycle(ThemeMode current) => current switch
+    {
+        ThemeMode.Dark => ThemeMode.Light,
+        ThemeMode.Light => ThemeMode.Auto,
+        _ => ThemeMode.Dark,
+    };
 }

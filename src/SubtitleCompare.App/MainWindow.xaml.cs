@@ -1,3 +1,5 @@
+using AppThemeMode = SubtitleCompare.Core.Ui.ThemeMode;
+using SubtitleCompare.Core.Releases;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -107,14 +109,19 @@ public partial class MainWindow : Window
             RebuildCompare();
     }
 
-    private void OnThemeToggleClick(object sender, RoutedEventArgs e) => Theme.Toggle();
+    private void OnThemeToggleClick(object sender, RoutedEventArgs e) => Theme.Cycle();
 
     private void RefreshThemeToggle()
     {
-        var switchToLight = !Theme.IsAppsLight;
-        ThemeToggleButton.ToolTip = switchToLight ? "Switch to light theme" : "Switch to dark theme";
-        ThemeSunGlyph.Visibility = switchToLight ? Visibility.Visible : Visibility.Collapsed;
-        ThemeMoonGlyph.Visibility = switchToLight ? Visibility.Collapsed : Visibility.Visible;
+        var label = Theme.Mode switch
+        {
+            AppThemeMode.Light => "Light",
+            AppThemeMode.Auto => "Auto",
+            _ => "Dark",
+        };
+        var next = ThemePreference.Cycle(Theme.Mode);
+        ThemeToggleButton.Content = $"Theme: {label}";
+        ThemeToggleButton.ToolTip = $"Theme: {label} — click to switch to {next}";
     }
 
     private void OnWindowClosed(object sender, EventArgs e)
@@ -171,6 +178,9 @@ public partial class MainWindow : Window
 
     private async Task CheckForUpdatesOnLaunchAsync(bool forceBanner = false)
     {
+        if (!forceBanner && (!UpdateSettings.LoadCheckAtLaunch() || UpdateSettings.IsUpdatePingSkipped()))
+            return;
+
         UpdateInfo info;
         try
         {

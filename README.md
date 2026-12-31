@@ -22,9 +22,9 @@ App created by [Andy Rostad](https://github.com/arostad).  Released under the [M
   - hearing-impaired flag and/or an SDH-style title (`SDH subtitle track (determined from track title & flag)`, or title-only / flag-only)
   - otherwise a text scan for a lot of `[brackets]`, `(parentheses)`, or music notes (`Potential SDH subtitle track detected`)
 - **Forced.** Same idea for forced tracks (`Forced subtitle track (determined from track flag)`, and so on). A track can be both SDH and forced.
-- **Light and dark.** Sun/moon button next to About toggles Light/Dark, overrides the OS, and persists in `%LOCALAPPDATA%\SubtitleCompare\theme.txt`. First run follows Windows until you click.
+- **Theme.** Defaults to Dark. The theme button next to About cycles between **Dark**, **Light**, and **Auto** (follows Windows) and persists in `%LOCALAPPDATA%\SubtitleCompare\theme.txt`.
 - **In-app updates.** On launch (and from About → Check for updates) the app offers to update and restart. An installed copy runs the new installer quietly; the portable exe replaces itself.
-- **Image-track OCR.** PGS (Blu-ray) tracks are OCR'd on device with Tesseract (a few cues at a time, so a long track does not sit on one core) and then compared like any text track. The first time a language is used, the app downloads that trained data into `%LOCALAPPDATA%\SubtitleCompare\tessdata`. Results can be imperfect, especially with stylized or outlined fonts. VobSub and DVB are still image-only.
+- **Image-track OCR.** PGS (Blu-ray) tracks are OCR'd on device with Tesseract (a few cues at a time, so a long track does not sit on one core) and then compared like any text track. The first time a language is used, the app downloads verified trained data into `%LOCALAPPDATA%\SubtitleCompare\tessdata`. Results can be imperfect, especially with stylized or outlined fonts. VobSub and DVB are still image-only.
 - **Busy status.** Changing one track leaves the other columns alone, and the grid updates as soon as a pane lands. While a column is busy, the overlay and the bottom bar say what it is doing (pulling a track, reading an SRT, parsing PGS, downloading OCR data, OCR 120 / 800) and name the busy panes A/B/C, plus a combined percent when those columns have real totals. Idle stays the short row/diff count.
 
 ## Requirements
@@ -41,15 +41,27 @@ The app also pops a dialog if FFmpeg is missing, with an Install FFmpeg button (
 
 **Installer (recommended):** download `SubtitleCompare-Installer-v<version>.exe` from the [latest release](https://github.com/arostad/SubtitleCompare/releases/latest) and run it. It installs for your Windows account only, into `%LOCALAPPDATA%\Programs\SubtitleCompare`, and adds Start Menu and Desktop shortcuts. Remove it from Settings → Apps → Installed apps; the uninstaller asks whether to also remove your settings.
 
-**Portable:** [SubtitleCompare-Portable.exe](https://github.com/arostad/SubtitleCompare/releases/download/latest/SubtitleCompare-Portable.exe) is the same app as a single file (about 160 MB). Put it anywhere and run it.
+**Portable:** download [`SubtitleCompare-Portable.exe`](https://github.com/arostad/SubtitleCompare/releases/download/latest/SubtitleCompare-Portable.exe) and run it directly.
 
-Every version also has its own permanent release (for example `v1.1.33`) with the same two downloads.
+Every version also has its own permanent release (for example `v1.1.35`) with the same two downloads.
 
 If you installed an older version with the PowerShell install script, the installer takes it over: it removes the old copy and shortcuts and keeps your settings.
 
-## Updates
+## Updates and privacy
 
 Use **Update** in the app when it says a new version is available.
+
+- Update checks connect to `subtitlecompare-update-pings.dataspike.workers.dev` to fetch `version.txt`.
+- Each counted update check adds to a daily count by country and region only.
+- The app asks to be counted at most once per day. Its later checks that day still look for updates but are not counted.
+- The IP address and User-Agent are never stored.
+- To limit repeat counting, the server turns the request’s IP address into a one-way scrambled code with a key that changes every day. It keeps that code for up to one day, then deletes it.
+- One internet address can add at most 20 counted checks per day.
+- No identifiers, cookies, or telemetry are used.
+- The automatic check can be turned off in the installer and in the About window.
+- If the update server can’t be reached, the app asks GitHub for `version.txt` instead.
+- Cloudflare or GitHub sees the IP address during the connection, as with any web request.
+- Update files download from GitHub only after the user chooses to update.
 
 ## Use
 

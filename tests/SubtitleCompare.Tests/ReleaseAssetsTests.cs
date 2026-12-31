@@ -147,7 +147,11 @@ public class ReleaseAssetsTests
         Assert.Contains("https://github.com/arostad/SubtitleCompare/releases/latest", readme);
         Assert.Contains("https://github.com/arostad/SubtitleCompare/releases/download/latest/SubtitleCompare-Portable.exe", readme);
         Assert.DoesNotContain("Install-SubtitleCompare.ps1", readme);
-        Assert.DoesNotContain("workers.dev", readme);
+        Assert.Contains("subtitlecompare-update-pings.dataspike.workers.dev", readme);
+        Assert.Contains("country and region", readme);
+        Assert.DoesNotContain("country only", readme, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("state or province", readme, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("STATS_TOKEN", readme);
         Assert.DoesNotContain("handoffs", readme);
         Assert.DoesNotContain("no admin", readme, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(ReleaseAssets.NamingViolations(readme));

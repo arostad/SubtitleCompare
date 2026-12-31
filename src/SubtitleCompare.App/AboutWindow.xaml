@@ -14,8 +14,8 @@
         Foreground="{DynamicResource AboutFg}"
         Background="{DynamicResource AboutBg}"
         SourceInitialized="OnSourceInitialized">
-    <!-- Layout and colors follow IPbind 2.3.148's About. Colors come from ThemePalette keys only,
-         never the Windows accent, so the in-app Light/Dark override restyles everything live. -->
+    <!-- Layout and colors follow Standards v0.1.70 (About window layout). Colors come from
+         ThemePalette keys only, never the Windows accent. -->
     <Window.Resources>
         <Style TargetType="Hyperlink">
             <Setter Property="Foreground" Value="{DynamicResource LinkFg}"/>
@@ -31,7 +31,6 @@
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Height" Value="32"/>
             <Setter Property="MinWidth" Value="96"/>
-            <!-- 15 padding + 1 border per side: text width + 32. -->
             <Setter Property="Padding" Value="15,0"/>
             <Setter Property="Margin" Value="0"/>
             <Setter Property="FontSize" Value="14"/>
@@ -76,29 +75,12 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-
-        <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource FooterButton}">
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Background" Value="{DynamicResource AccentBg}"/>
-            <Setter Property="Foreground" Value="{DynamicResource AccentFg}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBg}"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AccentHoverBg}"/>
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBg}"/>
-                </Trigger>
-                <Trigger Property="IsPressed" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AccentPressedBg}"/>
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentPressedBg}"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
     </Window.Resources>
 
     <DockPanel>
-        <!-- Footer: 1 rule + 15 + 32 button + 18 = 66. -->
+        <!-- Footer bar with subtle top divider and no shading. -->
         <Border DockPanel.Dock="Bottom"
-                Background="{DynamicResource AboutFooterBg}"
+                Background="{DynamicResource AboutBg}"
                 BorderBrush="{DynamicResource AboutFooterRule}"
                 BorderThickness="0,1,0,0"
                 Padding="28,15,28,18">
@@ -110,7 +92,7 @@
                         Click="OnCheckUpdatesClick"/>
                 <Button x:Name="CloseButton"
                         DockPanel.Dock="Right"
-                        Style="{StaticResource AccentButton}"
+                        Style="{StaticResource SecondaryButton}"
                         Content="Close"
                         IsDefault="True"
                         IsCancel="True"/>
@@ -123,7 +105,6 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <!-- The rounded tile is part of the icon image. -->
                 <Image Source="pack://application:,,,/Assets/app.png"
                        Width="64" Height="64"
                        VerticalAlignment="Top"
@@ -148,19 +129,34 @@
                        Foreground="{DynamicResource AboutTaglineFg}"
                        Text="{x:Static ui:AboutInfo.Tagline}"/>
 
-            <TextBlock Margin="0,18,0,0" TextWrapping="Wrap"><Run Text="{x:Static ui:AboutInfo.CreditPrefix}"/><Hyperlink x:Name="CreditLink" RequestNavigate="OnNavigate"><Run Text="{x:Static ui:AboutInfo.CreditName}"/></Hyperlink></TextBlock>
+            <TextBlock Margin="0,16,0,0" TextWrapping="Wrap"><Run Text="{x:Static ui:AboutInfo.CreditPrefix}"/><Hyperlink x:Name="CreditLink" RequestNavigate="OnNavigate"><Run Text="{x:Static ui:AboutInfo.CreditName}"/></Hyperlink></TextBlock>
 
-            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"><Run Text="{x:Static ui:AboutInfo.LicensePrefix}"/><Hyperlink x:Name="LicenseLink" RequestNavigate="OnNavigate"><Run Text="{x:Static ui:AboutInfo.LicenseLinkText}"/></Hyperlink></TextBlock>
+            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap"><Run Text="{x:Static ui:AboutInfo.LicensePrefix}"/><Hyperlink x:Name="LicenseLink" RequestNavigate="OnNavigate"><Run Text="{x:Static ui:AboutInfo.LicenseLinkText}"/></Hyperlink></TextBlock>
+
+            <CheckBox x:Name="CheckUpdatesAtLaunchCheckBox"
+                      Margin="0,16,0,0"
+                      VerticalContentAlignment="Center"
+                      Foreground="{DynamicResource AboutFg}"
+                      Content="{x:Static ui:AboutInfo.CheckUpdatesAtLaunchLabel}"
+                      Checked="OnCheckUpdatesAtLaunchChanged"
+                      Unchecked="OnCheckUpdatesAtLaunchChanged"/>
+
+            <TextBlock x:Name="UpdatePrivacyDisclaimer"
+                       Margin="0,10,0,0"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource AboutMutedFg}"
+                       Text="{x:Static ui:AboutInfo.UpdatePrivacyDisclaimer}"/>
 
             <!-- Shown only while there is status text. -->
             <TextBlock x:Name="UpdateStatus"
-                       Margin="0,16,0,0"
+                       Margin="0,14,0,0"
                        FontSize="13"
                        TextWrapping="Wrap"
                        Foreground="{DynamicResource AboutMutedFg}"
                        Visibility="Collapsed"/>
 
-            <TextBlock Margin="0,18,0,0">
+            <TextBlock Margin="0,14,0,0">
                 <Hyperlink x:Name="SaveDebugLink" Click="OnSaveDebugClick">Save debug data…</Hyperlink>
             </TextBlock>
             <TextBlock x:Name="DebugPrivacyNote"

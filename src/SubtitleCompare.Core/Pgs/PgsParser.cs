@@ -21,9 +21,23 @@ public static class PgsParser
     private static readonly TimeSpan FallbackDuration = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan MinDuration = TimeSpan.FromMilliseconds(40);
 
-    public static IReadOnlyList<PgsPresentation> ParseFile(string path)
+    public const long MaxFileBytes = 250L * 1024 * 1024;
+
+    public static void EnsureWithinSizeLimit(string path, long maxBytes = MaxFileBytes)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var info = new FileInfo(path);
+        if (info.Exists && info.Length > maxBytes)
+        {
+            var limitMb = Math.Max(1, maxBytes / (1024 * 1024));
+            throw new InvalidOperationException(
+                $"PGS subtitle track is too large to open (limit is {limitMb} MB).");
+        }
+    }
+
+    public static IReadOnlyList<PgsPresentation> ParseFile(string path)
+    {
+        EnsureWithinSizeLimit(path);
         var bytes = File.ReadAllBytes(path);
         return Parse(bytes);
     }
