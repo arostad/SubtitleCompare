@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     private readonly PaneSelection?[] _loading = new PaneSelection?[3];
     private readonly BusyPane?[] _busy = new BusyPane?[3];
     private CompareGridModel? _compareModel;
+    private readonly DiffOverviewRuler _diffRuler;
     private int _compareGeneration;
 
     public MainWindow()
@@ -57,6 +58,10 @@ public partial class MainWindow : Window
         _overlays = [OverlayA, OverlayB, OverlayC];
         _overlayTexts = [OverlayAText, OverlayBText, OverlayCText];
         _overlayBars = [OverlayABar, OverlayBBar, OverlayCBar];
+
+        _diffRuler = new DiffOverviewRuler(CompareScroll, row => row < _rowBorders.Count ? _rowBorders[row][FirstActivePane()] : null);
+        DiffRulerHost.Child = _diffRuler;
+        CompareScroll.ScrollChanged += (_, _) => _diffRuler.Refresh();
 
         foreach (var box in _slots)
             box.DisplayMemberPath = nameof(TrackChoice.Label);
@@ -240,6 +245,8 @@ public partial class MainWindow : Window
         HideOverlays();
         CompareGrid.Children.Clear();
         CompareGrid.RowDefinitions.Clear();
+        _diffRuler.SetMarks(Array.Empty<RulerMark>());
+        DiffRulerHost.Visibility = Visibility.Collapsed;
         SetBanner(null);
         Title = $"Subtitle Compare — {Path.GetFileName(path)}";
         StatusExtract.Text = "Probing…";
@@ -704,6 +711,8 @@ public partial class MainWindow : Window
         if (rows.Count == 0)
         {
             _rows = Array.Empty<AlignedRow>();
+            _diffRuler.SetMarks(Array.Empty<RulerMark>());
+            DiffRulerHost.Visibility = Visibility.Collapsed;
             PrevDiffButton.IsEnabled = false;
             NextDiffButton.IsEnabled = false;
             CompareGrid.Visibility = Visibility.Visible;
@@ -740,6 +749,11 @@ public partial class MainWindow : Window
 
             _rowBorders.Add(borders);
         }
+        var marks = new RulerMark[rows.Count];
+        for (var i = 0; i < rows.Count; i++)
+            marks[i] = DiffRuler.Classify(active, rows[i].Present, rows[i].DiffByPane);
+        _diffRuler.SetMarks(marks);
+        DiffRulerHost.Visibility = _diffRuler.Visibility;
 
         for (var g = 0; g < 2; g++)
         {
@@ -788,26 +802,16 @@ public partial class MainWindow : Window
 
         if (!present)
         {
-            border.Background = Theme.Get("MissingBg");
-            border.Padding = new Thickness(0);
-            var accent = new Border
-            {
-                Width = 3,
-                Background = Theme.Get("MissingAccent"),
-            };
-            var missing = new TextBlock
+            // No-cue placeholder: faint diagonal hatch, dim gray italic text, no red.
+            border.Background = Theme.Get("NoCueHatchBrush");
+            border.Child = new TextBlock
             {
                 Text = "no cue",
-                Foreground = Theme.Get("MissingFg"),
+                Foreground = Theme.Get("NoCueFg"),
                 FontStyle = FontStyles.Italic,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(10, 8, 10, 8),
             };
-            var dock = new DockPanel();
-            DockPanel.SetDock(accent, Dock.Left);
-            dock.Children.Add(accent);
-            dock.Children.Add(missing);
-            border.Child = dock;
             border.MouseLeftButtonDown += OnRowClicked;
             return border;
         }
@@ -892,7 +896,7 @@ public partial class MainWindow : Window
                 }
 
                 var wasMissing = IsMissingCell(_selectedRow, p);
-                previous[p].Background = wasMissing ? Theme.Get("MissingBg") : prevBg;
+                previous[p].Background = wasMissing ? Theme.Get("NoCueHatchBrush") : prevBg;
                 previous[p].BorderBrush = wasDiff ? Theme.Get("DiffAccent") : Theme.Get("GutterBg");
                 previous[p].BorderThickness = wasDiff ? new Thickness(3, 0, 0, 1) : new Thickness(0, 0, 0, 1);
             }
@@ -905,7 +909,9 @@ public partial class MainWindow : Window
                 continue;
 
             var cell = _rowBorders[index][p];
-            cell.Background = Theme.Get(IsMissingCell(index, p) ? "MissingBg" : "SelectedBg");
+            // A selected no-cue cell keeps its hatch; the selection shows through the border.
+            if (!IsMissingCell(index, p))
+                cell.Background = Theme.Get("SelectedBg");
             cell.BorderBrush = Theme.Get("SelectedBorder");
             cell.BorderThickness = new Thickness(0, 0, 0, 2);
         }

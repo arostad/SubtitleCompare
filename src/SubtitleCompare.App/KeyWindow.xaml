@@ -83,29 +83,23 @@
                        Text="Only here — green: this word is not in the other track(s)"/>
 
             <Border Grid.Row="3" Grid.Column="0"
-                    Background="{DynamicResource MissingBg}"
+                    Background="{DynamicResource NoCueHatchBrush}"
                     Margin="0,0,10,0"
                     CornerRadius="3"
                     VerticalAlignment="Top">
-                <DockPanel>
-                    <Border Width="3"
-                            Background="{DynamicResource MissingAccent}"
-                            DockPanel.Dock="Left"
-                            CornerRadius="3,0,0,3"/>
-                    <TextBlock Text="no cue"
-                               FontSize="12"
-                               FontStyle="Italic"
-                               Foreground="{DynamicResource MissingFg}"
-                               VerticalAlignment="Center"
-                               Margin="8,5,8,5"/>
-                </DockPanel>
+                <TextBlock Text="no cue"
+                           FontSize="12"
+                           FontStyle="Italic"
+                           Foreground="{DynamicResource NoCueFg}"
+                           VerticalAlignment="Center"
+                           Margin="8,5,8,5"/>
             </Border>
             <TextBlock Grid.Row="3" Grid.Column="1"
                        Margin="0,4,0,0"
                        FontSize="12.5"
                        TextWrapping="Wrap"
                        Foreground="{DynamicResource EqualFg}"
-                       Text="No cue — red row: this track has nothing at that time"/>
+                       Text="No cue — hatched row: this track has nothing at that time"/>
         </Grid>
 
         <Button Content="Close"

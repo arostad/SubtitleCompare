@@ -6,7 +6,22 @@
     <Application.Resources>
         <!-- Color brushes are loaded from ThemePalette by Theme.Initialize before any window opens. -->
 
+        <Style x:Key="ThemedFocusVisual">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Rectangle Margin="-2"
+                                   RadiusX="3" RadiusY="3"
+                                   Stroke="{DynamicResource FocusRing}"
+                                   StrokeThickness="1.5"
+                                   SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ThemedFocusVisual}"/>
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Padding" Value="12,6"/>
             <Setter Property="Margin" Value="0,0,8,0"/>
@@ -53,7 +68,66 @@
             <Setter Property="FontSize" Value="14"/>
         </Style>
 
+        <!-- Themed check box: dark box with a light check in Dark, the reverse in Light. -->
+        <Style TargetType="CheckBox">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ThemedFocusVisual}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AboutFg}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Border x:Name="CheckBoxBd"
+                                    Width="16" Height="16"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource CheckBoxBg}"
+                                    BorderBrush="{DynamicResource CheckBoxBorder}"
+                                    BorderThickness="1"
+                                    CornerRadius="3"
+                                    SnapsToDevicePixels="True">
+                                <Path x:Name="CheckMark"
+                                      Data="M 3,8.2 L 6.4,11.5 L 13,4.5"
+                                      Stroke="{DynamicResource CheckBoxMark}"
+                                      StrokeThickness="2"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      Visibility="Collapsed"/>
+                            </Border>
+                            <ContentPresenter Margin="7,0,0,0"
+                                              VerticalAlignment="Center"
+                                              RecognizesAccessKey="True"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CheckBoxBd" Property="BorderBrush" Value="{DynamicResource FocusRing}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Read-only command box in the FFmpeg dialog: themed instead of the default white. -->
+        <Style TargetType="TextBox">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ThemedFocusVisual}"/>
+            <Setter Property="Background" Value="{DynamicResource ComboBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ComboFg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource ComboFg}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource SelectedBg}"/>
+        </Style>
+
         <Style TargetType="Hyperlink">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ThemedFocusVisual}"/>
             <Setter Property="Foreground" Value="{DynamicResource LinkFg}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Style.Triggers>
@@ -64,6 +138,7 @@
         </Style>
 
         <Style TargetType="ComboBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ThemedFocusVisual}"/>
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Foreground" Value="{DynamicResource ComboFg}"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -92,6 +167,7 @@
         </Style>
 
         <Style TargetType="ComboBox">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ThemedFocusVisual}"/>
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Padding" Value="8,5"/>
             <Setter Property="MinHeight" Value="30"/>
@@ -263,6 +339,7 @@
         </ControlTemplate>
 
         <Style TargetType="ScrollBar">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ThemedFocusVisual}"/>
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False"/>
             <Setter Property="Background" Value="{DynamicResource ScrollTrack}"/>

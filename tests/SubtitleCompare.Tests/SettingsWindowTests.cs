@@ -110,4 +110,18 @@ public class SettingsWindowTests
         }
         throw new DirectoryNotFoundException("src/SubtitleCompare.App not found above the test output.");
     }
+
+    [Fact]
+    public void Settings_bottom_button_says_Done_and_still_closes_on_Enter_and_Esc()
+    {
+        var settings = AppFile("SettingsWindow.xaml");
+        Assert.Contains("Content=\"Done\"", settings);
+        Assert.DoesNotContain("Content=\"Close\"", settings);
+        Assert.Contains("IsDefault=\"True\"", settings);
+        Assert.Contains("IsCancel=\"True\"", settings);
+
+        // About and Key keep their Close buttons.
+        Assert.Contains("Content=\"Close\"", AppFile("AboutWindow.xaml"));
+        Assert.Contains("Content=\"Close\"", AppFile("KeyWindow.xaml"));
+    }
 }

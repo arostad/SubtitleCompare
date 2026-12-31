@@ -19,6 +19,7 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         Theme.Initialize();
+        FocusCues.Install();
         base.OnStartup(e);
     }
 

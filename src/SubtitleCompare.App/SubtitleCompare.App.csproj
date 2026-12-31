@@ -11,10 +11,10 @@
     <LangVersion>latest</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.1.36</Version>
-    <InformationalVersion>1.1.36</InformationalVersion>
-    <AssemblyVersion>1.1.36.0</AssemblyVersion>
-    <FileVersion>1.1.36.0</FileVersion>
+    <Version>1.1.37</Version>
+    <InformationalVersion>1.1.37</InformationalVersion>
+    <AssemblyVersion>1.1.37.0</AssemblyVersion>
+    <FileVersion>1.1.37.0</FileVersion>
     <Authors>Andy Rostad</Authors>
     <Company>Andy Rostad</Company>
     <Copyright>Copyright © 2026 Andy Rostad. MIT License.</Copyright>
