@@ -14,8 +14,8 @@ App created by [Andy Rostad](https://github.com/arostad).  Released under the [M
 - **Three compare panes.** Each column has its own track dropdown, including `(none)` so you can compare two tracks or look at one alone.
 - **Drop or Open.** Accepts `.mkv`, `.mka`, `.mks`, `.mp4`, and `.m4v`. `Ctrl+O` opens a file picker.
 - **Timestamp alignment.** Cues are lined up by overlapping start/end times, not by cue number, so tracks that split lines differently still sit on the same row.
-- **Word-level diffs.** Shared wording stays plain. Changed words are highlighted, wording unique to one track is marked, and a missing cue shows a muted “no cue” row instead of a loud empty hole.
-- **Key.** Button next to About. Opens a little legend for those compare colors — same, changed, only here, and the muted no-cue row.
+- **Word-level diffs.** Shared wording stays plain. In both Dark and Light themes, changed words are highlighted in yellow/gold, wording unique to one track is highlighted in green, and a missing cue shows a red “no cue” row.
+- **Key.** Button next to About. Opens a little legend for those compare colors — same, yellow/gold changed words, green words only here, and the red no-cue row.
 - **Jump differences.** Previous / Next difference buttons, plus `F7` / `F8`.
 - **Synced scrolling.** All three columns move together.
 - **SDH.** If a track looks like SDH, a small note shows up under its dropdown:

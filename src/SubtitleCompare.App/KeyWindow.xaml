@@ -52,7 +52,7 @@
                     VerticalAlignment="Top">
                 <TextBlock FontSize="13">
                     <Run Text="well"
-                         Foreground="{DynamicResource EqualFg}"
+                         Foreground="{DynamicResource ChangedFg}"
                          Background="{DynamicResource ChangedBg}"/>
                 </TextBlock>
             </Border>
@@ -61,7 +61,7 @@
                        FontSize="12.5"
                        TextWrapping="Wrap"
                        Foreground="{DynamicResource EqualFg}"
-                       Text="Changed — yellow: this word is in the other track(s) but the wording differs"/>
+                       Text="Changed — yellow/gold: this word is in the other track(s) but the wording differs"/>
 
             <Border Grid.Row="2" Grid.Column="0"
                     Background="{DynamicResource RowBg}"
@@ -71,7 +71,7 @@
                     VerticalAlignment="Top">
                 <TextBlock FontSize="13">
                     <Run Text="doing"
-                         Foreground="{DynamicResource EqualFg}"
+                         Foreground="{DynamicResource UniqueFg}"
                          Background="{DynamicResource UniqueBg}"/>
                 </TextBlock>
             </Border>
@@ -105,7 +105,7 @@
                        FontSize="12.5"
                        TextWrapping="Wrap"
                        Foreground="{DynamicResource EqualFg}"
-                       Text="No cue — muted row: this track has nothing at that time"/>
+                       Text="No cue — red row: this track has nothing at that time"/>
         </Grid>
 
         <Button Content="Close"

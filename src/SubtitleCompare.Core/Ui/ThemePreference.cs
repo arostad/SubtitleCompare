@@ -67,10 +67,4 @@ public static class ThemePreference
         _ => false,
     };
 
-    public static ThemeMode Cycle(ThemeMode current) => current switch
-    {
-        ThemeMode.Dark => ThemeMode.Light,
-        ThemeMode.Light => ThemeMode.Auto,
-        _ => ThemeMode.Dark,
-    };
 }

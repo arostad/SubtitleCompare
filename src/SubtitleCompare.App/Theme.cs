@@ -38,8 +38,6 @@ internal static class Theme
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
     }
 
-    public static void Cycle() => SetMode(ThemePreference.Cycle(Mode));
-
     public static void SetMode(ThemeMode mode)
     {
         Mode = mode;
@@ -110,17 +108,18 @@ internal static class Theme
 
     private static void OverrideSystem(ResourceDictionary r, bool light)
     {
-        r[SystemColors.WindowBrushKey] = Frozen(light ? "#FFFFFF" : "#2C2F36");
-        r[SystemColors.WindowTextBrushKey] = Frozen(light ? "#1A1A1A" : "#E8EAED");
-        r[SystemColors.ControlBrushKey] = Frozen(light ? "#FFFFFF" : "#2C2F36");
-        r[SystemColors.ControlTextBrushKey] = Frozen(light ? "#1A1A1A" : "#E8EAED");
-        r[SystemColors.ControlLightBrushKey] = Frozen(light ? "#F4F5F7" : "#3A3D45");
-        r[SystemColors.ControlDarkBrushKey] = Frozen(light ? "#C5CAD3" : "#181A1E");
-        r[SystemColors.GrayTextBrushKey] = Frozen(light ? "#5C6570" : "#A8B0BA");
-        r[SystemColors.HighlightBrushKey] = Frozen(light ? "#BBDEFB" : "#1E3A5F");
-        r[SystemColors.HighlightTextBrushKey] = Frozen(light ? "#1A1A1A" : "#E8EAED");
-        r[SystemColors.InactiveSelectionHighlightBrushKey] = Frozen(light ? "#E3F2FD" : "#243044");
-        r[SystemColors.InactiveSelectionHighlightTextBrushKey] = Frozen(light ? "#1A1A1A" : "#E8EAED");
+        var p = ThemePalette.For(light);
+        r[SystemColors.WindowBrushKey] = Frozen(p["ComboBg"]);
+        r[SystemColors.WindowTextBrushKey] = Frozen(p["ComboFg"]);
+        r[SystemColors.ControlBrushKey] = Frozen(p["SecondaryBg"]);
+        r[SystemColors.ControlTextBrushKey] = Frozen(p["SecondaryFg"]);
+        r[SystemColors.ControlLightBrushKey] = Frozen(p["SecondaryHoverBg"]);
+        r[SystemColors.ControlDarkBrushKey] = Frozen(p["BorderBrush"]);
+        r[SystemColors.GrayTextBrushKey] = Frozen(p["MutedFg"]);
+        r[SystemColors.HighlightBrushKey] = Frozen(p["SelectedBg"]);
+        r[SystemColors.HighlightTextBrushKey] = Frozen(p["EqualFg"]);
+        r[SystemColors.InactiveSelectionHighlightBrushKey] = Frozen(p["InactiveSelectionBg"]);
+        r[SystemColors.InactiveSelectionHighlightTextBrushKey] = Frozen(p["EqualFg"]);
     }
 
     public static Brush Get(string key) =>

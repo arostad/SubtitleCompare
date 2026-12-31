@@ -6,106 +6,44 @@ namespace SubtitleCompare.Core.Ui;
 /// </summary>
 public static class ThemePalette
 {
+    // The same solid difference colors are used in both themes.
+    private const string DiffYellow = "#EFB100";
+    private const string DiffRed = "#C30425";
+    private const string DiffGreen = "#00A63E";
+
     public static IReadOnlyDictionary<string, string> For(bool light) => light ? Light : Dark;
 
-    public static readonly IReadOnlyDictionary<string, string> Light = new Dictionary<string, string>
+    public static readonly IReadOnlyDictionary<string, string> Light = WithSharedColors(true, new Dictionary<string, string>
     {
-        ["AppBg"] = "#F4F5F7",
-        ["PanelBg"] = "#FFFFFF",
-        ["ChromeBg"] = "#ECEFF3",
-        ["StatusBg"] = "#EEF1F5",
-        ["BorderBrush"] = "#D0D4DC",
-        ["MutedFg"] = "#5C6570",
-        ["EqualFg"] = "#1A1A1A",
-        ["TimestampFg"] = "#5A6570",
-        ["RowBg"] = "#FFFFFF",
-        ["AltRowBg"] = "#F4F5F7",
-        ["GutterBg"] = "#E4E7EC",
-        ["EmptyBg"] = "#FAFBFC",
-        ["EmptyFg"] = "#2C3340",
-        ["EmptyDash"] = "#9AA3B2",
-        ["OverlayBg"] = "#F4F5F7",
-        ["UniqueBg"] = "#C8E6C9",
-        ["ChangedBg"] = "#FFF3B0",
-        ["MissingBg"] = "#F4EEEF",
-        ["MissingFg"] = "#6E4348",
-        ["MissingAccent"] = "#B56B73",
         ["SelectedBg"] = "#BBDEFB",
         ["SelectedBorder"] = "#64B5F6",
-        ["DiffAccent"] = "#C9A227",
         ["ErrorFg"] = "#B71C1C",
         ["BannerBg"] = "#FFF3CD",
         ["BannerFg"] = "#5C4A00",
         ["BannerBorder"] = "#E0C36A",
-        ["ButtonBg"] = "#FFFFFF",
-        ["ButtonBorder"] = "#C5CAD3",
-        ["ButtonFg"] = "#1A1A1A",
-        ["ComboBg"] = "#FFFFFF",
-        ["ComboFg"] = "#1A1A1A",
-        ["ButtonHover"] = "#E8EBF0",
-        ["ComboHover"] = "#E8EBF0",
-        ["ScrollTrack"] = "#E8EBF0",
-        ["ScrollThumb"] = "#B0B6C0",
-        ["ScrollThumbHover"] = "#8B93A0",
-        ["CaptionFg"] = "#1A1A1A",
+        ["AboutFg"] = "#1A1A1A",
         ["AboutBg"] = "#FFFFFF",
         ["AboutFooterBg"] = "#F3F3F3",
         ["AboutFooterRule"] = "#E5E5E5",
-        ["AboutFg"] = "#1A1A1A",
         ["AboutTaglineFg"] = "#3B3B3B",
         ["AboutMutedFg"] = "#6B6B6B",
         ["LinkFg"] = "#005FB8",
         ["LinkPressedFg"] = "#00478A",
-        ["AccentBg"] = "#005FB8",
-        ["AccentFg"] = "#FFFFFF",
         ["AccentHoverBg"] = "#1A6FC2",
-        ["AccentPressedBg"] = "#00478A",
-        ["SecondaryBg"] = "#FFFFFF",
-        ["SecondaryFg"] = "#1A1A1A",
         ["SecondaryBorder"] = "#D0D0D0",
         ["SecondaryHoverBg"] = "#F5F5F5",
         ["SecondaryPressedBg"] = "#EBEBEB",
-    };
+        ["InactiveSelectionBg"] = "#E3F2FD",
+    });
 
-    public static readonly IReadOnlyDictionary<string, string> Dark = new Dictionary<string, string>
+    public static readonly IReadOnlyDictionary<string, string> Dark = WithSharedColors(false, new Dictionary<string, string>
     {
-        ["AppBg"] = "#1B1D21",
-        ["PanelBg"] = "#25272C",
-        ["ChromeBg"] = "#22242A",
-        ["StatusBg"] = "#22242A",
-        ["BorderBrush"] = "#3C4048",
-        ["MutedFg"] = "#A8B0BA",
-        ["EqualFg"] = "#E8EAED",
-        ["TimestampFg"] = "#9AA3B0",
-        ["RowBg"] = "#25272C",
-        ["AltRowBg"] = "#1F2126",
-        ["GutterBg"] = "#181A1E",
-        ["EmptyBg"] = "#25272C",
-        ["EmptyFg"] = "#E8EAED",
-        ["EmptyDash"] = "#6B7280",
-        ["OverlayBg"] = "#1F2126",
-        ["UniqueBg"] = "#1F4A32",
-        ["ChangedBg"] = "#4A3F1A",
-        ["MissingBg"] = "#2A2224",
-        ["MissingFg"] = "#E4C4C8",
-        ["MissingAccent"] = "#C98A90",
         ["SelectedBg"] = "#1E3A5F",
         ["SelectedBorder"] = "#64B5F6",
-        ["DiffAccent"] = "#C9A227",
         ["ErrorFg"] = "#F28B82",
         ["BannerBg"] = "#3D3420",
         ["BannerFg"] = "#F5E6A8",
         ["BannerBorder"] = "#8A7340",
-        ["ButtonBg"] = "#2C2F36",
-        ["ButtonBorder"] = "#4A4E58",
-        ["ButtonFg"] = "#E8EAED",
-        ["ComboBg"] = "#2C2F36",
-        ["ComboFg"] = "#E8EAED",
-        ["ButtonHover"] = "#3A3E48",
-        ["ComboHover"] = "#3A3E48",
-        ["ScrollTrack"] = "#1A1C20",
-        ["ScrollThumb"] = "#5A616C",
-        ["ScrollThumbHover"] = "#7A8290",
         ["CaptionFg"] = "#E6E6E6",
         ["AboutBg"] = "#2B2B2B",
         ["AboutFooterBg"] = "#202020",
@@ -115,14 +53,74 @@ public static class ThemePalette
         ["AboutMutedFg"] = "#9A9A9A",
         ["LinkFg"] = "#60CDFF",
         ["LinkPressedFg"] = "#82D8FF",
-        ["AccentBg"] = "#60CDFF",
         ["AccentFg"] = "#101010",
         ["AccentHoverBg"] = "#4FC4FA",
-        ["AccentPressedBg"] = "#82D8FF",
         ["SecondaryBg"] = "#333333",
-        ["SecondaryFg"] = "#FFFFFF",
         ["SecondaryBorder"] = "#4A4A4A",
         ["SecondaryHoverBg"] = "#3D3D3D",
         ["SecondaryPressedBg"] = "#2E2E2E",
-    };
+        ["InactiveSelectionBg"] = "#243044",
+    });
+
+    private static IReadOnlyDictionary<string, string> WithSharedColors(bool light, Dictionary<string, string> colors)
+    {
+        (string Key, string Source)[] shared =
+        [
+            ("AppBg", "AboutBg"),
+            ("PanelBg", "AboutBg"),
+            ("ChromeBg", "AboutBg"),
+            ("StatusBg", "AboutBg"),
+            ("BorderBrush", "SecondaryBorder"),
+            ("MutedFg", "AboutMutedFg"),
+            ("EqualFg", "AboutFg"),
+            ("TimestampFg", "AboutTaglineFg"),
+            ("RowBg", "AboutBg"),
+            ("AltRowBg", "AboutBg"),
+            ("GutterBg", "AboutFooterRule"),
+            ("EmptyBg", "AboutBg"),
+            ("EmptyFg", "AboutFg"),
+            ("EmptyDash", "SecondaryBorder"),
+            ("OverlayBg", "AboutBg"),
+            ("ButtonBg", "SecondaryBg"),
+            ("ButtonBorder", "SecondaryBorder"),
+            ("ButtonFg", "SecondaryFg"),
+            ("ComboBg", "SecondaryBg"),
+            ("ComboFg", "SecondaryFg"),
+            ("ButtonHover", "SecondaryHoverBg"),
+            ("ComboHover", "SecondaryHoverBg"),
+            ("ScrollTrack", "AboutBg"),
+            ("ScrollThumb", "AboutMutedFg"),
+            ("ScrollThumbHover", "AboutTaglineFg"),
+        ];
+        (string Key, string Source)[] duplicates = light
+            ?
+        [
+            ("CaptionFg", "AboutFg"),
+            ("AccentBg", "LinkFg"),
+            ("AccentFg", "AboutBg"),
+            ("AccentPressedBg", "LinkPressedFg"),
+            ("SecondaryBg", "AboutBg"),
+            ("SecondaryFg", "AboutFg"),
+            ]
+            :
+        [
+            ("AccentBg", "LinkFg"),
+            ("AccentPressedBg", "LinkPressedFg"),
+            ("SecondaryFg", "AboutFg"),
+            ];
+        foreach (var (key, source) in duplicates)
+            colors[key] = colors[source];
+        foreach (var (key, source) in shared)
+            colors[key] = colors[source];
+        colors["ChangedBg"] = DiffYellow;
+        colors["DiffAccent"] = DiffYellow;
+        colors["MissingBg"] = DiffRed;
+        colors["MissingAccent"] = DiffRed;
+        colors["UniqueBg"] = DiffGreen;
+        colors["ChangedFg"] = colors[light ? "AboutFg" : "AboutFooterRule"];
+        colors["UniqueFg"] = colors["ChangedFg"];
+        colors["MissingFg"] = colors[light ? "AboutBg" : "AboutFg"];
+
+        return colors;
+    }
 }

@@ -840,7 +840,15 @@ public partial class MainWindow : Window
         {
             foreach (var seg in segments)
             {
-                var run = new Run(seg.Text) { Foreground = Theme.Get("EqualFg") };
+                var run = new Run(seg.Text)
+                {
+                    Foreground = seg.Kind switch
+                    {
+                        DiffKind.Unique => Theme.Get("UniqueFg"),
+                        DiffKind.Changed => Theme.Get("ChangedFg"),
+                        _ => Theme.Get("EqualFg"),
+                    },
+                };
                 run.Background = seg.Kind switch
                 {
                     DiffKind.Unique => Theme.Get("UniqueBg"),
@@ -897,7 +905,7 @@ public partial class MainWindow : Window
                 continue;
 
             var cell = _rowBorders[index][p];
-            cell.Background = Theme.Get("SelectedBg");
+            cell.Background = Theme.Get(IsMissingCell(index, p) ? "MissingBg" : "SelectedBg");
             cell.BorderBrush = Theme.Get("SelectedBorder");
             cell.BorderThickness = new Thickness(0, 0, 0, 2);
         }
