@@ -178,7 +178,7 @@ public partial class MainWindow : Window
 
     private async Task CheckForUpdatesOnLaunchAsync(bool forceBanner = false)
     {
-        if (!forceBanner && (!UpdateSettings.LoadCheckAtLaunch() || UpdateSettings.IsUpdatePingSkipped()))
+        if (!UpdateSettings.ShouldRunAutomaticCheck())
             return;
 
         UpdateInfo info;

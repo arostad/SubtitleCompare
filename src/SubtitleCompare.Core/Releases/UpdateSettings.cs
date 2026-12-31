@@ -96,6 +96,11 @@ public static class UpdateSettings
         File.WriteAllText(path, today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
 
+    /// <summary>Automatic checks (at launch and after closing About) respect the user's opt-out and the CI skip flag.</summary>
+    public static bool ShouldRunAutomaticCheck(string? filePath = null, Func<bool>? isSkipped = null) =>
+        !(isSkipped?.Invoke() ?? IsUpdatePingSkipped()) && LoadCheckAtLaunch(filePath);
+
+
     public static bool IsUpdatePingSkipped(Func<string, string?>? getEnv = null)
     {
         var value = (getEnv ?? Environment.GetEnvironmentVariable)(SkipUpdatePingEnvVar)?.Trim();
