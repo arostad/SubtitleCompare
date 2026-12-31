@@ -8,7 +8,6 @@ public static class ThemePalette
 {
     // The same solid difference colors are used in both themes.
     private const string DiffYellow = "#EFB100";
-    private const string DiffRed = "#C30425";
     private const string DiffGreen = "#00A63E";
 
     public static IReadOnlyDictionary<string, string> For(bool light) => light ? Light : Dark;
@@ -114,12 +113,23 @@ public static class ThemePalette
             colors[key] = colors[source];
         colors["ChangedBg"] = DiffYellow;
         colors["DiffAccent"] = DiffYellow;
-        colors["MissingBg"] = DiffRed;
-        colors["MissingAccent"] = DiffRed;
+        // No-cue placeholder: faint diagonal hatch on a neutral base, dim gray italic text.
+        colors["NoCueBg"] = light ? "#F6F6F6" : "#262626";
+        colors["NoCueHatch"] = light ? "#D4D4D4" : "#3E3E3E";
+        // Base color under the hatch; Theme.Apply replaces this with the hatch DrawingBrush.
+        colors["NoCueHatchBrush"] = colors["NoCueBg"];
+        colors["NoCueFg"] = light ? "#6E6E6E" : "#9A9A9A";
+        // Overview ruler beside the scrollbar.
+        colors["RulerBg"] = light ? "#F0F0F0" : "#242424";
+        colors["RulerGap"] = light ? "#8A8A8A" : "#A0A0A0";
+        // Themed check box and keyboard focus ring.
+        colors["CheckBoxBg"] = light ? "#FFFFFF" : "#333333";
+        colors["CheckBoxBorder"] = light ? "#767676" : "#9A9A9A";
+        colors["CheckBoxMark"] = light ? "#1A1A1A" : "#FFFFFF";
+        colors["FocusRing"] = colors["LinkFg"];
         colors["UniqueBg"] = DiffGreen;
         colors["ChangedFg"] = colors[light ? "AboutFg" : "AboutFooterRule"];
         colors["UniqueFg"] = colors["ChangedFg"];
-        colors["MissingFg"] = colors[light ? "AboutBg" : "AboutFg"];
 
         return colors;
     }

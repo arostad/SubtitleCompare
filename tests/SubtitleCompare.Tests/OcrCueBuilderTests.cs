@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using SubtitleCompare.Core.Ocr;
 using SubtitleCompare.Core.Pgs;
 
@@ -59,27 +58,115 @@ public class OcrCueBuilderTests
     }
 
     [Fact]
-    public void Parallel_ocr_finishes_sooner_than_serial_on_enough_cues()
+    public void Parallel_ocr_overlaps_cues_and_preserves_order_on_enough_cues()
     {
-        var presentations = OpaqueCues(24);
-        static string Recognize(BinaryImage _)
+        const int count = 24;
+        var presentations = new PgsPresentation[count];
+        for (var i = 0; i < count; i++)
         {
-            Thread.Sleep(15);
-            return "ok";
+            // Each cue has a different image width so the fake engine can tell which cue it got.
+            var width = i + 1;
+            var rgba = new byte[width * 4];
+            Array.Fill(rgba, (byte)255);
+            presentations[i] = new PgsPresentation
+            {
+                Start = TimeSpan.FromSeconds(i),
+                End = TimeSpan.FromSeconds(i + 1),
+                Bitmap = new SubtitleBitmap(width, 1, rgba),
+            };
         }
 
-        var serialWatch = Stopwatch.StartNew();
-        var serial = OcrCueBuilder.Build(presentations, Recognize, maxDegreeOfParallelism: 1);
-        serialWatch.Stop();
+        var serialEngine = new ConcurrencyEngine(forceOverlap: false);
+        var serial = OcrCueBuilder.Build(presentations, serialEngine.Recognize, maxDegreeOfParallelism: 1);
 
-        var parallelWatch = Stopwatch.StartNew();
-        var parallel = OcrCueBuilder.Build(presentations, Recognize, maxDegreeOfParallelism: 4);
-        parallelWatch.Stop();
+        var parallelEngine = new ConcurrencyEngine(forceOverlap: true);
+        var parallel = OcrCueBuilder.Build(presentations, parallelEngine.Recognize, maxDegreeOfParallelism: 4);
 
-        Assert.Equal(serial.Cues.Select(c => c.Text), parallel.Cues.Select(c => c.Text));
-        Assert.True(
-            parallelWatch.ElapsedMilliseconds < serialWatch.ElapsedMilliseconds * 0.7,
-            $"parallel {parallelWatch.ElapsedMilliseconds}ms was not faster than serial {serialWatch.ElapsedMilliseconds}ms");
+        Assert.Equal(1, serialEngine.MaxConcurrent);
+        Assert.False(parallelEngine.TimedOut, "OCR calls did not overlap: a call waited for another concurrent call and it never arrived.");
+        Assert.InRange(parallelEngine.MaxConcurrent, 2, OcrCueBuilder.MaxWorkers);
+        Assert.True(parallelEngine.CompletedAnotherCueBeforeFirst,
+            "expected another cue to finish before the first cue returned");
+        Assert.Equal(count, serialEngine.Calls);
+        Assert.Equal(count, parallelEngine.Calls);
+
+        var expected = presentations.Select((p, i) => (i + 1, p.Start, p.End, $"cue {i + 1}"));
+        Assert.Equal(expected, serial.Cues.Select(c => (c.Index, c.Start, c.End, c.Text)));
+        Assert.Equal(expected, parallel.Cues.Select(c => (c.Index, c.Start, c.End, c.Text)));
+    }
+
+    private sealed class ConcurrencyEngine
+    {
+        private readonly bool _forceOverlap;
+        private readonly object _gate = new();
+        private readonly ManualResetEventSlim _overlapped = new(false);
+        private readonly ManualResetEventSlim _otherCompleted = new(false);
+        private int _active;
+
+        public int MaxConcurrent { get; private set; }
+        public int Calls { get; private set; }
+        public bool TimedOut { get; private set; }
+        public bool CompletedAnotherCueBeforeFirst { get; private set; }
+
+        public ConcurrencyEngine(bool forceOverlap) => _forceOverlap = forceOverlap;
+
+        public string Recognize(BinaryImage image)
+        {
+            var index = image.Width / OcrImagePreprocessor.DefaultScale - 1;
+            lock (_gate)
+            {
+                Calls++;
+                _active++;
+                MaxConcurrent = Math.Max(MaxConcurrent, _active);
+                if (_active >= 2)
+                    _overlapped.Set();
+            }
+
+            try
+            {
+                if (_forceOverlap)
+                {
+                    // The timeout only stops a regression to serial OCR from hanging the test run.
+                    if (!WaitOrFail(_overlapped))
+                        return $"cue {index + 1}";
+                    if (index == 0)
+                    {
+                        // Finish the first cue after another cue, so output order can't come from completion order.
+                        if (WaitOrFail(_otherCompleted))
+                            CompletedAnotherCueBeforeFirst = true;
+                    }
+                    else
+                    {
+                        _otherCompleted.Set();
+                    }
+                }
+                return $"cue {index + 1}";
+            }
+            finally
+            {
+                lock (_gate)
+                    _active--;
+            }
+        }
+
+        private bool WaitOrFail(ManualResetEventSlim signal)
+        {
+            lock (_gate)
+            {
+                if (TimedOut)
+                    return false;
+            }
+            if (signal.Wait(TimeSpan.FromSeconds(30)))
+            {
+                lock (_gate)
+                    return !TimedOut;
+            }
+            lock (_gate)
+                TimedOut = true;
+            _overlapped.Set();
+            _otherCompleted.Set();
+            return false;
+        }
     }
 
     [Fact]

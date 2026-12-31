@@ -13,11 +13,12 @@ App created by [Andy Rostad](https://github.com/arostad).  Released under the [M
 
 - **Three compare panes.** Each column has its own track dropdown, including `(none)` so you can compare two tracks or look at one alone.
 - **Drop or Open.** Accepts `.mkv`, `.mka`, `.mks`, `.mp4`, and `.m4v`. `Ctrl+O` opens a file picker.
-- **Timestamp alignment.** Cues are lined up by overlapping start/end times, not by cue number, so tracks that split lines differently still sit on the same row.
-- **Word-level diffs.** Shared wording stays plain. In both Dark and Light themes, changed words are highlighted in yellow/gold, wording unique to one track is highlighted in green, and a missing cue shows a red “no cue” row.
-- **Key.** Button next to About. Opens a little legend for those compare colors — same, yellow/gold changed words, green words only here, and the red no-cue row.
+- **Timestamp alignment.** Rows line up by overlapping timestamps, not cue numbers.
+- **Word-level diffs.** In both Dark and Light themes, gold means worded differently (the word differs from at least one other track), green means only in this track, and plain means same in every track. A gold stripe marks a row that has a difference somewhere, and a hatched “no cue” placeholder means this track has nothing at that time.
+- **Key.** Button next to About. Opens a small example comparison and explains the word colors, row markers, the hatched no-cue placeholder, the scrollbar strip and the shortcuts.
 - **Jump differences.** Previous / Next difference buttons, plus `F7` / `F8`.
 - **Synced scrolling.** All three columns move together.
+- **Scrollbar strip.** Gold, green and gray ticks show where differences are. Click the strip to jump there.
 - **SDH.** If a track looks like SDH, a small note shows up under its dropdown:
   - hearing-impaired flag and/or an SDH-style title (`SDH subtitle track (determined from track title & flag)`, or title-only / flag-only)
   - otherwise a text scan for a lot of `[brackets]`, `(parentheses)`, or music notes (`Potential SDH subtitle track detected`)
@@ -26,6 +27,19 @@ App created by [Andy Rostad](https://github.com/arostad).  Released under the [M
 - **In-app updates.** On launch (and from About → Check for updates) the app offers to update and restart. An installed copy runs the new installer quietly; the portable exe replaces itself.
 - **Image-track OCR.** PGS (Blu-ray) tracks are OCR'd on device with Tesseract (a few cues at a time, so a long track does not sit on one core) and then compared like any text track. The first time a language is used, the app downloads verified trained data into `%LOCALAPPDATA%\SubtitleCompare\tessdata`. Results can be imperfect, especially with stylized or outlined fonts. VobSub and DVB are still image-only.
 - **Busy status.** Changing one track leaves the other columns alone, and the grid updates as soon as a pane lands. While a column is busy, the overlay and the bottom bar say what it is doing (pulling a track, reading an SRT, parsing PGS, downloading OCR data, OCR 120 / 800) and name the busy panes A/B/C, plus a combined percent when those columns have real totals. Idle stays the short row/diff count.
+
+## Reading the comparison
+
+The **Key** window shows a small example and explains the display in both Dark and Light themes.
+
+- **Gold:** worded differently. The word differs from at least one other track.
+- **Green:** only in this track.
+- **Plain:** same in every track.
+- **Gold stripe:** this row has a difference somewhere.
+- **No cue (hatched):** this track has nothing at that time.
+- A track can show no cue even when the dialogue exists, because files often split or time lines differently. Rows line up by overlapping timestamps, not cue numbers.
+- **Scrollbar strip:** gold, green and gray ticks show where differences are. Click the strip to jump there.
+- **Getting around:** F7 / F8 or Previous / Next difference: move between differences. Ctrl+O opens a file.
 
 ## Requirements
 
@@ -65,4 +79,4 @@ Use **Update** in the app when it says a new version is available.
 
 ## Use
 
-Drop an `.mkv` (or Open…). Each pane picks a subtitle track. PGS image tracks are OCR'd (first use may download language data). `F7` / `F8` jump differences.
+Drop an `.mkv` (or Open…, or `Ctrl+O`). Each pane picks a subtitle track. PGS image tracks are OCR'd (first use may download language data). `F7` / `F8` or Previous / Next difference move between differences.

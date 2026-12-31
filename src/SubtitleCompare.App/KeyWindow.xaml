@@ -2,115 +2,147 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Key"
-        Width="400" SizeToContent="Height"
+        Width="820" SizeToContent="Height"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
+        UseLayoutRounding="True"
         Background="{DynamicResource AppBg}"
         SourceInitialized="OnSourceInitialized">
-    <StackPanel Margin="22,16,22,18">
-        <TextBlock Margin="0,0,0,12"
-                   FontSize="12"
-                   TextWrapping="Wrap"
-                   Foreground="{DynamicResource MutedFg}"
-                   Text="Rows line up by overlapping timestamps, not cue numbers."/>
-
-        <Grid>
+    <Window.Resources>
+        <Style x:Key="KeyHeading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedFg}"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+    </Window.Resources>
+    <StackPanel Margin="20,16,20,16">
+        <TextBlock Style="{StaticResource KeyHeading}" Text="Example"/>
+        <Grid x:Name="KeySample" Width="400" HorizontalAlignment="Center" Margin="0,0,0,14">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="88"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="10"/>
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Track A" FontSize="11" Foreground="{DynamicResource MutedFg}" Margin="2,0,0,3"/>
+            <TextBlock Grid.Row="0" Grid.Column="2" Text="Track B" FontSize="11" Foreground="{DynamicResource MutedFg}" Margin="2,0,0,3"/>
+                        <Border Grid.Row="1" Grid.Column="0" Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource DiffAccent}" BorderThickness="3,0,0,1" Padding="8,4"><TextBlock FontSize="12.5" Foreground="{DynamicResource EqualFg}" VerticalAlignment="Center"><Run Text="Alexei?"/></TextBlock></Border>
+                        <Border Grid.Row="1" Grid.Column="2" Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource DiffAccent}" BorderThickness="3,0,0,1" Padding="8,4"><TextBlock FontSize="12.5" Foreground="{DynamicResource EqualFg}" VerticalAlignment="Center"><Run Text="[WOMAN]" Foreground="{DynamicResource UniqueFg}" Background="{DynamicResource UniqueBg}"/><Run Text=" Alexei?"/></TextBlock></Border>
+                        <Border Grid.Row="2" Grid.Column="0" Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource DiffAccent}" BorderThickness="3,0,0,1" Padding="8,4"><TextBlock FontSize="12.5" Foreground="{DynamicResource EqualFg}" VerticalAlignment="Center"><Run Text="Let me get my "/><Run Text="coat" Foreground="{DynamicResource ChangedFg}" Background="{DynamicResource ChangedBg}"/><Run Text="."/></TextBlock></Border>
+                        <Border Grid.Row="2" Grid.Column="2" Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource DiffAccent}" BorderThickness="3,0,0,1" Padding="8,4"><TextBlock FontSize="12.5" Foreground="{DynamicResource EqualFg}" VerticalAlignment="Center"><Run Text="Let me get my "/><Run Text="jacket" Foreground="{DynamicResource ChangedFg}" Background="{DynamicResource ChangedBg}"/><Run Text="."/></TextBlock></Border>
+                        <Border Grid.Row="3" Grid.Column="0" Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource DiffAccent}" BorderThickness="3,0,0,1" Padding="8,4"><TextBlock FontSize="12.5" Foreground="{DynamicResource EqualFg}" VerticalAlignment="Center"><Run Text="Wait for me!"/></TextBlock></Border>
+                        <Border Grid.Row="3" Grid.Column="2" Background="{DynamicResource NoCueHatchBrush}" BorderBrush="{DynamicResource DiffAccent}" BorderThickness="3,0,0,1" Padding="8,4"><TextBlock Text="no cue" FontSize="12.5" FontStyle="Italic" Foreground="{DynamicResource NoCueFg}" VerticalAlignment="Center"/></Border>
+                        <Border Grid.Row="4" Grid.Column="0" Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource GutterBg}" BorderThickness="0,0,0,1" Padding="8,4"><TextBlock FontSize="12.5" Foreground="{DynamicResource EqualFg}" VerticalAlignment="Center"><Run Text="See you tomorrow."/></TextBlock></Border>
+                        <Border Grid.Row="4" Grid.Column="2" Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource GutterBg}" BorderThickness="0,0,0,1" Padding="8,4"><TextBlock FontSize="12.5" Foreground="{DynamicResource EqualFg}" VerticalAlignment="Center"><Run Text="See you tomorrow."/></TextBlock></Border>
+            <Border Grid.Row="1" Grid.RowSpan="4" Grid.Column="4" Background="{DynamicResource RulerBg}"/>
+            <Rectangle Grid.Row="1" Grid.Column="4" Height="3" Margin="1,0" VerticalAlignment="Center" Fill="{DynamicResource UniqueBg}"/>
+            <Rectangle Grid.Row="2" Grid.Column="4" Height="3" Margin="1,0" VerticalAlignment="Center" Fill="{DynamicResource ChangedBg}"/>
+            <Rectangle Grid.Row="3" Grid.Column="4" Height="3" Margin="1,0" VerticalAlignment="Center" Fill="{DynamicResource RulerGap}"/>
+        </Grid>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <Border Grid.Row="0" Grid.Column="0"
-                    Background="{DynamicResource RowBg}"
-                    Padding="8,5"
-                    Margin="0,0,10,8"
-                    CornerRadius="3"
-                    VerticalAlignment="Top">
-                <TextBlock FontSize="13">
-                    <Run Text="hello" Foreground="{DynamicResource EqualFg}"/>
-                </TextBlock>
-            </Border>
-            <TextBlock Grid.Row="0" Grid.Column="1"
-                       Margin="0,4,0,8"
-                       FontSize="12.5"
-                       TextWrapping="Wrap"
-                       Foreground="{DynamicResource EqualFg}"
-                       Text="Same in every track — no highlight"/>
+            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,8">
+                <TextBlock Style="{StaticResource KeyHeading}" Text="Word colors"/>
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <Grid Grid.Row="0" Grid.Column="0" Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Border Background="{DynamicResource RowBg}" Padding="6,3" HorizontalAlignment="Left" VerticalAlignment="Center"><Border Background="{DynamicResource ChangedBg}" Padding="3,0"><TextBlock Text="coat" FontSize="12.5" Foreground="{DynamicResource ChangedFg}"/></Border></Border>
+                        <TextBlock Grid.Column="1" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource EqualFg}"><Run Text="Gold:" FontWeight="SemiBold"/><Run Text=" worded differently. The word differs from at least one other track."/></TextBlock>
+                    </Grid>
+                    <Grid Grid.Row="1" Grid.Column="0" Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Border Background="{DynamicResource UniqueBg}" Padding="6,3" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock Text="[WOMAN]" FontSize="12" Foreground="{DynamicResource UniqueFg}"/></Border>
+                        <TextBlock Grid.Column="1" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource EqualFg}"><Run Text="Green:" FontWeight="SemiBold"/><Run Text=" only in this track."/></TextBlock>
+                    </Grid>
+                    <Grid Grid.Row="2" Grid.Column="0" Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Border Background="{DynamicResource RowBg}" Padding="6,3" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock Text="Alexei?" FontSize="12.5" Foreground="{DynamicResource EqualFg}"/></Border>
+                        <TextBlock Grid.Column="1" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource EqualFg}"><Run Text="Plain:" FontWeight="SemiBold"/><Run Text=" same in every track."/></TextBlock>
+                    </Grid>
+                </Grid>
+            </StackPanel>
 
-            <Border Grid.Row="1" Grid.Column="0"
-                    Background="{DynamicResource RowBg}"
-                    Padding="8,5"
-                    Margin="0,0,10,8"
-                    CornerRadius="3"
-                    VerticalAlignment="Top">
-                <TextBlock FontSize="13">
-                    <Run Text="well"
-                         Foreground="{DynamicResource ChangedFg}"
-                         Background="{DynamicResource ChangedBg}"/>
-                </TextBlock>
-            </Border>
-            <TextBlock Grid.Row="1" Grid.Column="1"
-                       Margin="0,4,0,8"
-                       FontSize="12.5"
-                       TextWrapping="Wrap"
-                       Foreground="{DynamicResource EqualFg}"
-                       Text="Changed — yellow/gold: this word is in the other track(s) but the wording differs"/>
+            <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,8">
+                <TextBlock Style="{StaticResource KeyHeading}" Text="Row markers"/>
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <Grid Grid.Row="0" Grid.Column="0" Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Border Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource DiffAccent}" BorderThickness="3,0,0,0" Width="62" Height="22" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource EqualFg}"><Run Text="Gold stripe:" FontWeight="SemiBold"/><Run Text=" this row has a difference somewhere."/></TextBlock>
+                    </Grid>
+                    <Grid Grid.Row="1" Grid.Column="0" Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Border Background="{DynamicResource NoCueHatchBrush}" Width="62" Padding="6,3" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock Text="no cue" FontSize="12" FontStyle="Italic" Foreground="{DynamicResource NoCueFg}"/></Border>
+                        <TextBlock Grid.Column="1" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource EqualFg}"><Run Text="No cue:" FontWeight="SemiBold"/><Run Text=" this track has nothing at that time."/></TextBlock>
+                    </Grid>
+                </Grid>
+            </StackPanel>
 
-            <Border Grid.Row="2" Grid.Column="0"
-                    Background="{DynamicResource RowBg}"
-                    Padding="8,5"
-                    Margin="0,0,10,8"
-                    CornerRadius="3"
-                    VerticalAlignment="Top">
-                <TextBlock FontSize="13">
-                    <Run Text="doing"
-                         Foreground="{DynamicResource UniqueFg}"
-                         Background="{DynamicResource UniqueBg}"/>
-                </TextBlock>
+            <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
+                    Background="{DynamicResource AboutFooterBg}"
+                    CornerRadius="3" Padding="10,7" Margin="0,0,0,12">
+                <TextBlock x:Name="KeyWhy" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource EqualFg}"
+                           Text="A track can show no cue even when the dialogue exists, because files often split or time lines differently. Rows line up by overlapping timestamps, not cue numbers."/>
             </Border>
-            <TextBlock Grid.Row="2" Grid.Column="1"
-                       Margin="0,4,0,8"
-                       FontSize="12.5"
-                       TextWrapping="Wrap"
-                       Foreground="{DynamicResource EqualFg}"
-                       Text="Only here — green: this word is not in the other track(s)"/>
+        </Grid>
 
-            <Border Grid.Row="3" Grid.Column="0"
-                    Background="{DynamicResource MissingBg}"
-                    Margin="0,0,10,0"
-                    CornerRadius="3"
-                    VerticalAlignment="Top">
-                <DockPanel>
-                    <Border Width="3"
-                            Background="{DynamicResource MissingAccent}"
-                            DockPanel.Dock="Left"
-                            CornerRadius="3,0,0,3"/>
-                    <TextBlock Text="no cue"
-                               FontSize="12"
-                               FontStyle="Italic"
-                               Foreground="{DynamicResource MissingFg}"
-                               VerticalAlignment="Center"
-                               Margin="8,5,8,5"/>
-                </DockPanel>
-            </Border>
-            <TextBlock Grid.Row="3" Grid.Column="1"
-                       Margin="0,4,0,0"
-                       FontSize="12.5"
-                       TextWrapping="Wrap"
-                       Foreground="{DynamicResource EqualFg}"
-                       Text="No cue — red row: this track has nothing at that time"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBlock Style="{StaticResource KeyHeading}" Text="Scrollbar strip"/>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Border Width="10" Height="40" HorizontalAlignment="Left" Margin="6,0,0,0" Background="{DynamicResource RulerBg}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1">
+                        <Grid>
+                            <Rectangle Height="3" VerticalAlignment="Top" Margin="1,5,1,0" Fill="{DynamicResource ChangedBg}"/>
+                            <Rectangle Height="3" VerticalAlignment="Center" Margin="1,0" Fill="{DynamicResource UniqueBg}"/>
+                            <Rectangle Height="3" VerticalAlignment="Bottom" Margin="1,0,1,5" Fill="{DynamicResource RulerGap}"/>
+                        </Grid>
+                    </Border>
+                    <TextBlock Grid.Column="1" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource EqualFg}"
+                               Text="Gold, green and gray ticks show where differences are. Click the strip to jump there."/>
+                </Grid>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Style="{StaticResource KeyHeading}" Text="Getting around"/>
+                <TextBlock FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource EqualFg}" Margin="0,0,0,4">
+                    <Run Text="F7 / F8" FontWeight="SemiBold"/><Run Text=" or Previous / Next difference: move between differences."/>
+                </TextBlock>
+                <TextBlock FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource EqualFg}">
+                    <Run Text="Ctrl+O" FontWeight="SemiBold"/><Run Text=" opens a file."/>
+                </TextBlock>
+            </StackPanel>
         </Grid>
 
         <Button Content="Close"
                 HorizontalAlignment="Right"
-                Margin="0,18,0,0"
+                Margin="0,14,0,0"
                 MinWidth="80"
                 IsDefault="True"
                 IsCancel="True"

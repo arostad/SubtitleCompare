@@ -25,7 +25,7 @@
                 <Button x:Name="CloseButton"
                         DockPanel.Dock="Right"
                         Style="{StaticResource SecondaryButton}"
-                        Content="Close"
+                        Content="Done"
                         IsDefault="True"
                         IsCancel="True"
                         TabIndex="2"/>

@@ -94,6 +94,7 @@ internal static class Theme
         var r = Application.Current.Resources;
         foreach (var (key, hex) in ThemePalette.For(light))
             r[key] = Frozen(hex);
+        r["NoCueHatchBrush"] = NoCueHatch(Frozen(ThemePalette.For(light)["NoCueBg"]), Frozen(ThemePalette.For(light)["NoCueHatch"]));
         OverrideSystem(r, light);
         ApplyCaptionToAll();
     }
@@ -183,5 +184,32 @@ internal static class Theme
         var b = new SolidColorBrush(c);
         b.Freeze();
         return b;
+    }
+
+    /// <summary>
+    /// Faint diagonal hatch used as the no-cue placeholder background, VS Code style.
+    /// Rebuilt on every theme change so it follows the palette.
+    /// </summary>
+    internal static Brush NoCueHatch(Brush background, Brush line)
+    {
+        const double tile = 8;
+        var group = new DrawingGroup();
+        group.Children.Add(new GeometryDrawing(background, null, new RectangleGeometry(new Rect(0, 0, tile, tile))));
+        var pen = new Pen(line, 1);
+        pen.Freeze();
+        // One diagonal per tile plus the two corner pieces so neighbouring tiles join up.
+        group.Children.Add(new GeometryDrawing(null, pen, new LineGeometry(new Point(0, tile), new Point(tile, 0))));
+        group.Children.Add(new GeometryDrawing(null, pen, new LineGeometry(new Point(-0.5, 0.5), new Point(0.5, -0.5))));
+        group.Children.Add(new GeometryDrawing(null, pen, new LineGeometry(new Point(tile - 0.5, tile + 0.5), new Point(tile + 0.5, tile - 0.5))));
+        group.Freeze();
+        var brush = new DrawingBrush(group)
+        {
+            TileMode = TileMode.Tile,
+            Viewport = new Rect(0, 0, tile, tile),
+            ViewportUnits = BrushMappingMode.Absolute,
+            Stretch = Stretch.None,
+        };
+        brush.Freeze();
+        return brush;
     }
 }
