@@ -1,10 +1,6 @@
 using System.Diagnostics;
-using System.IO;
 using System.Windows;
 using System.Windows.Navigation;
-using Microsoft.Win32;
-using SubtitleCompare.App.Diagnostics;
-using SubtitleCompare.Core.Diagnostics;
 using SubtitleCompare.Core.Releases;
 using SubtitleCompare.Core.Ui;
 
@@ -23,7 +19,6 @@ public partial class AboutWindow : Window
         CreditLink.NavigateUri = new Uri(AboutInfo.CreditUrl);
         LicenseLink.NavigateUri = new Uri(AboutInfo.LicenseUrl);
         CheckUpdatesAtLaunchCheckBox.IsChecked = UpdateSettings.LoadCheckAtLaunch();
-        DebugPrivacyNote.Text = DebugReport.PrivacyNote;
         _initializing = false;
     }
 
@@ -46,28 +41,6 @@ public partial class AboutWindow : Window
     {
         Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
         e.Handled = true;
-    }
-
-    private void OnSaveDebugClick(object sender, RoutedEventArgs e)
-    {
-        var dlg = new SaveFileDialog
-        {
-            FileName = $"SubtitleCompare-debug-{DateTime.Now:yyyy-MM-dd-HHmmss}.txt",
-            DefaultExt = ".txt",
-            Filter = "Text files (*.txt)|*.txt",
-        };
-        if (dlg.ShowDialog(this) != true)
-            return;
-
-        try
-        {
-            File.WriteAllText(dlg.FileName, DebugReport.Build());
-            SetStatus("Saved.");
-        }
-        catch (Exception ex)
-        {
-            SetStatus(Anon.Text(ex.Message));
-        }
     }
 
     private async void OnCheckUpdatesClick(object sender, RoutedEventArgs e)

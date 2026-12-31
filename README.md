@@ -14,15 +14,15 @@ App created by [Andy Rostad](https://github.com/arostad).  Released under the [M
 - **Three compare panes.** Each column has its own track dropdown, including `(none)` so you can compare two tracks or look at one alone.
 - **Drop or Open.** Accepts `.mkv`, `.mka`, `.mks`, `.mp4`, and `.m4v`. `Ctrl+O` opens a file picker.
 - **Timestamp alignment.** Cues are lined up by overlapping start/end times, not by cue number, so tracks that split lines differently still sit on the same row.
-- **Word-level diffs.** Shared wording stays plain. Changed words are highlighted, wording unique to one track is marked, and a missing cue shows a muted “no cue” row instead of a loud empty hole.
-- **Key.** Button next to About. Opens a little legend for those compare colors — same, changed, only here, and the muted no-cue row.
+- **Word-level diffs.** Shared wording stays plain. In both Dark and Light themes, changed words are highlighted in yellow/gold, wording unique to one track is highlighted in green, and a missing cue shows a red “no cue” row.
+- **Key.** Button next to About. Opens a little legend for those compare colors — same, yellow/gold changed words, green words only here, and the red no-cue row.
 - **Jump differences.** Previous / Next difference buttons, plus `F7` / `F8`.
 - **Synced scrolling.** All three columns move together.
 - **SDH.** If a track looks like SDH, a small note shows up under its dropdown:
   - hearing-impaired flag and/or an SDH-style title (`SDH subtitle track (determined from track title & flag)`, or title-only / flag-only)
   - otherwise a text scan for a lot of `[brackets]`, `(parentheses)`, or music notes (`Potential SDH subtitle track detected`)
 - **Forced.** Same idea for forced tracks (`Forced subtitle track (determined from track flag)`, and so on). A track can be both SDH and forced.
-- **Theme.** Defaults to Dark. The theme button next to About cycles between **Dark**, **Light**, and **Auto** (follows Windows) and persists in `%LOCALAPPDATA%\SubtitleCompare\theme.txt`.
+- **Theme.** Defaults to Dark. The **Settings** button next to About opens Settings, where the Theme dropdown chooses **Dark**, **Light**, or **Auto** (follows Windows) and persists in `%LOCALAPPDATA%\SubtitleCompare\theme.txt`. Settings also has **Save debug data…**.
 - **In-app updates.** On launch (and from About → Check for updates) the app offers to update and restart. An installed copy runs the new installer quietly; the portable exe replaces itself.
 - **Image-track OCR.** PGS (Blu-ray) tracks are OCR'd on device with Tesseract (a few cues at a time, so a long track does not sit on one core) and then compared like any text track. The first time a language is used, the app downloads verified trained data into `%LOCALAPPDATA%\SubtitleCompare\tessdata`. Results can be imperfect, especially with stylized or outlined fonts. VobSub and DVB are still image-only.
 - **Busy status.** Changing one track leaves the other columns alone, and the grid updates as soon as a pane lands. While a column is busy, the overlay and the bottom bar say what it is doing (pulling a track, reading an SRT, parsing PGS, downloading OCR data, OCR 120 / 800) and name the busy panes A/B/C, plus a combined percent when those columns have real totals. Idle stays the short row/diff count.

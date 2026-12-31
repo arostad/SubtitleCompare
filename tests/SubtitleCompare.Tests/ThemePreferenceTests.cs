@@ -65,12 +65,4 @@ public class ThemePreferenceTests
     {
         Assert.Equal(expectedLight, ThemePreference.Resolve(mode, osIsLight));
     }
-
-    [Fact]
-    public void Cycle_order_is_dark_light_auto_dark()
-    {
-        Assert.Equal(ThemeMode.Light, ThemePreference.Cycle(ThemeMode.Dark));
-        Assert.Equal(ThemeMode.Auto, ThemePreference.Cycle(ThemeMode.Light));
-        Assert.Equal(ThemeMode.Dark, ThemePreference.Cycle(ThemeMode.Auto));
-    }
 }

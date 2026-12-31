@@ -4,51 +4,15 @@
              StartupUri="MainWindow.xaml"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-        <SolidColorBrush x:Key="AppBg" Color="#F4F5F7"/>
-        <SolidColorBrush x:Key="PanelBg" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="ChromeBg" Color="#ECEFF3"/>
-        <SolidColorBrush x:Key="StatusBg" Color="#EEF1F5"/>
-        <SolidColorBrush x:Key="BorderBrush" Color="#D0D4DC"/>
-        <SolidColorBrush x:Key="MutedFg" Color="#5C6570"/>
-        <SolidColorBrush x:Key="EqualFg" Color="#1A1A1A"/>
-        <SolidColorBrush x:Key="TimestampFg" Color="#5A6570"/>
-        <SolidColorBrush x:Key="RowBg" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="AltRowBg" Color="#F4F5F7"/>
-        <SolidColorBrush x:Key="GutterBg" Color="#E4E7EC"/>
-        <SolidColorBrush x:Key="EmptyBg" Color="#FAFBFC"/>
-        <SolidColorBrush x:Key="EmptyFg" Color="#2C3340"/>
-        <SolidColorBrush x:Key="EmptyDash" Color="#9AA3B2"/>
-        <SolidColorBrush x:Key="OverlayBg" Color="#F4F5F7"/>
-        <SolidColorBrush x:Key="UniqueBg" Color="#C8E6C9"/>
-        <SolidColorBrush x:Key="ChangedBg" Color="#FFF3B0"/>
-        <SolidColorBrush x:Key="MissingBg" Color="#F4EEEF"/>
-        <SolidColorBrush x:Key="MissingFg" Color="#6E4348"/>
-        <SolidColorBrush x:Key="MissingAccent" Color="#B56B73"/>
-        <SolidColorBrush x:Key="SelectedBg" Color="#BBDEFB"/>
-        <SolidColorBrush x:Key="SelectedBorder" Color="#64B5F6"/>
-        <SolidColorBrush x:Key="DiffAccent" Color="#C9A227"/>
-        <SolidColorBrush x:Key="ErrorFg" Color="#B71C1C"/>
-        <SolidColorBrush x:Key="BannerBg" Color="#FFF3CD"/>
-        <SolidColorBrush x:Key="BannerFg" Color="#5C4A00"/>
-        <SolidColorBrush x:Key="BannerBorder" Color="#E0C36A"/>
-        <SolidColorBrush x:Key="ButtonBg" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="ButtonBorder" Color="#C5CAD3"/>
-        <SolidColorBrush x:Key="ButtonFg" Color="#1A1A1A"/>
-        <SolidColorBrush x:Key="ButtonHover" Color="#E8EBF0"/>
-        <SolidColorBrush x:Key="ComboBg" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="ComboFg" Color="#1A1A1A"/>
-        <SolidColorBrush x:Key="ComboHover" Color="#E8EBF0"/>
-        <SolidColorBrush x:Key="ScrollTrack" Color="#E8EBF0"/>
-        <SolidColorBrush x:Key="ScrollThumb" Color="#B0B6C0"/>
-        <SolidColorBrush x:Key="ScrollThumbHover" Color="#8B93A0"/>
+        <!-- Color brushes are loaded from ThemePalette by Theme.Initialize before any window opens. -->
 
         <Style TargetType="Button">
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Padding" Value="12,6"/>
             <Setter Property="Margin" Value="0,0,8,0"/>
-            <Setter Property="Background" Value="{DynamicResource ButtonBg}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ButtonFg}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}"/>
+            <Setter Property="Background" Value="{DynamicResource SecondaryBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryFg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="SnapsToDevicePixels" Value="True"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -59,22 +23,44 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="4"
+                                CornerRadius="0"
                                 Padding="{TemplateBinding Padding}"
                                 SnapsToDevicePixels="True">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              RecognizesAccessKey="True"/>
                         </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonHover}"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.45"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SecondaryHoverBg}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SecondaryPressedBg}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="MinWidth" Value="96"/>
+            <Setter Property="Padding" Value="15,0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+
+        <Style TargetType="Hyperlink">
+            <Setter Property="Foreground" Value="{DynamicResource LinkFg}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource LinkPressedFg}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <Style TargetType="ComboBoxItem">

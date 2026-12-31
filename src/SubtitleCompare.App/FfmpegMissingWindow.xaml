@@ -25,7 +25,7 @@
             <Run Text="FFmpeg is from "/>
             <Hyperlink NavigateUri="https://ffmpeg.org/"
                        RequestNavigate="OnNavigate"
-                       Foreground="#4C8DFF">ffmpeg.org</Hyperlink>
+                       Foreground="{DynamicResource LinkFg}">ffmpeg.org</Hyperlink>
             <Run Text=". The winget package is the official Windows build they list (Gyan.FFmpeg), not a random third-party tool."/>
         </TextBlock>
         <TextBlock Margin="0,16,0,4"
