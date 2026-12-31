@@ -1,6 +1,7 @@
 <Window x:Class="SubtitleCompare.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:SubtitleCompare.App"
         Title="Subtitle Compare"
         Icon="pack://application:,,,/Assets/app.png"
         Width="1280" Height="800"
@@ -59,10 +60,10 @@
                 <Button x:Name="AboutButton" Content="About" Click="OnAboutClick" DockPanel.Dock="Right" Margin="8,0,8,0"/>
                 <Button x:Name="KeyButton" Content="Key" Click="OnKeyClick" DockPanel.Dock="Right"
                         Margin="0" ToolTip="How differences are shown."/>
-                <TextBlock Margin="16,0,8,0"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource MutedFg}"
-                           Text="Drop an MKV to compare subtitle tracks  ·  Ctrl+O open  ·  F7 / F8 jump differences"/>
+                <local:ToolbarHint x:Name="ToolbarHint" Margin="16,0,8,0" VerticalAlignment="Center">
+                    <TextBlock Foreground="{DynamicResource MutedFg}"
+                               Text="Drop an MKV to compare subtitle tracks  ·  Ctrl+O open  ·  F7 / F8 jump differences"/>
+                </local:ToolbarHint>
             </DockPanel>
         </Border>
 

@@ -87,14 +87,23 @@
                                     BorderThickness="1"
                                     CornerRadius="3"
                                     SnapsToDevicePixels="True">
-                                <Path x:Name="CheckMark"
-                                      Data="M 3,8.2 L 6.4,11.5 L 13,4.5"
-                                      Stroke="{DynamicResource CheckBoxMark}"
-                                      StrokeThickness="2"
-                                      StrokeStartLineCap="Round"
-                                      StrokeEndLineCap="Round"
-                                      StrokeLineJoin="Round"
-                                      Visibility="Collapsed"/>
+                                <Viewbox Width="10" Height="10"
+                                         HorizontalAlignment="Center"
+                                         VerticalAlignment="Center"
+                                         Stretch="Uniform"
+                                         SnapsToDevicePixels="False">
+                                    <Path x:Name="CheckMark"
+                                          Data="M 3,8.2 L 6.4,11.5 L 13,4.5"
+                                          Stretch="Uniform"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          Stroke="{DynamicResource CheckBoxMark}"
+                                          StrokeThickness="2"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          StrokeLineJoin="Round"
+                                          Visibility="Collapsed"/>
+                                </Viewbox>
                             </Border>
                             <ContentPresenter Margin="7,0,0,0"
                                               VerticalAlignment="Center"
