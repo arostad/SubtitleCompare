@@ -17,7 +17,6 @@ public static class AuthenticodeVerifier
     private const uint WtdChoiceFile = 1;
     private const uint WtdStateActionVerify = 1;
     private const uint WtdStateActionClose = 2;
-    private const uint WtdCacheOnlyUrlRetrieval = 0x00000004;
 
     private const int CertQueryObjectFile = 1;
     private const int CertQueryContentFlagPkcs7SignedEmbed = 1 << 10;
@@ -40,29 +39,25 @@ public static class AuthenticodeVerifier
         if (!VerifyTrustChain(fullPath))
             throw new InvalidOperationException("The downloaded update failed its Authenticode signature check.");
 
-        var subject = ReadEmbeddedSignerSubject(fullPath);
-        if (!IsExpectedSignerSubject(subject))
+        using var signer = ReadEmbeddedSignerCertificate(fullPath);
+        if (!IsExpectedSigner(signer))
             throw new InvalidOperationException("The downloaded update was not signed by the expected publisher.");
     }
 
-    public static bool IsExpectedSignerSubject(string? subject)
+    public static bool IsExpectedSigner(X509Certificate2? cert) =>
+        cert is not null
+        && string.Equals(cert.GetNameInfo(X509NameType.SimpleName, false), ExpectedSignerCommonName, StringComparison.Ordinal);
+
+    private static WinTrustData CreateTrustData(IntPtr fileInfo) => new()
     {
-        if (string.IsNullOrWhiteSpace(subject))
-            return false;
-
-        foreach (var part in subject.Split(','))
-        {
-            var trimmed = part.Trim();
-            if (trimmed.StartsWith("CN=", StringComparison.OrdinalIgnoreCase))
-            {
-                var cn = trimmed[3..].Trim().Trim('"');
-                if (string.Equals(cn, ExpectedSignerCommonName, StringComparison.Ordinal))
-                    return true;
-            }
-        }
-
-        return false;
-    }
+        cbStruct = (uint)Marshal.SizeOf<WinTrustData>(),
+        dwUIChoice = WtdUiNone,
+        fdwRevocationChecks = WtdRevokeWholeChain,
+        dwUnionChoice = WtdChoiceFile,
+        pFile = fileInfo,
+        dwStateAction = WtdStateActionVerify,
+        dwProvFlags = 0,
+    };
 
     private static bool VerifyTrustChain(string filePath)
     {
@@ -78,16 +73,7 @@ public static class AuthenticodeVerifier
         try
         {
             Marshal.StructureToPtr(fileInfo, pFileInfo, false);
-            var data = new WinTrustData
-            {
-                cbStruct = (uint)Marshal.SizeOf<WinTrustData>(),
-                dwUIChoice = WtdUiNone,
-                fdwRevocationChecks = WtdRevokeWholeChain,
-                dwUnionChoice = WtdChoiceFile,
-                pFile = pFileInfo,
-                dwStateAction = WtdStateActionVerify,
-                dwProvFlags = WtdCacheOnlyUrlRetrieval,
-            };
+            var data = CreateTrustData(pFileInfo);
 
             var action = WinTrustActionGenericVerifyV2;
             var status = WinVerifyTrust(IntPtr.Zero, ref action, ref data);
@@ -103,7 +89,7 @@ public static class AuthenticodeVerifier
         }
     }
 
-    private static string? ReadEmbeddedSignerSubject(string filePath)
+    private static X509Certificate2? ReadEmbeddedSignerCertificate(string filePath)
     {
         IntPtr hStore = IntPtr.Zero;
         IntPtr hMsg = IntPtr.Zero;
@@ -145,8 +131,7 @@ public static class AuthenticodeVerifier
             if (pCertContext == IntPtr.Zero)
                 return null;
 
-            using var cert = new X509Certificate2(pCertContext);
-            return cert.Subject;
+            return new X509Certificate2(pCertContext);
         }
         catch
         {
