@@ -55,7 +55,7 @@
                 <Button x:Name="OpenButton" Content="Open…" Click="OnOpenClick" DockPanel.Dock="Left"/>
                 <Button x:Name="PrevDiffButton" Content="Previous difference" Click="OnPrevDiffClick" DockPanel.Dock="Left" IsEnabled="False"/>
                 <Button x:Name="NextDiffButton" Content="Next difference" Click="OnNextDiffClick" DockPanel.Dock="Left" IsEnabled="False"/>
-                <Button x:Name="ThemeToggleButton" Content="Theme: Dark" Click="OnThemeToggleClick" DockPanel.Dock="Right" Margin="0" ToolTip="Theme: Dark — click to switch to Light"/>
+                <Button x:Name="SettingsButton" Content="Settings" Click="OnSettingsClick" DockPanel.Dock="Right" Margin="0"/>
                 <Button x:Name="AboutButton" Content="About" Click="OnAboutClick" DockPanel.Dock="Right" Margin="8,0,8,0"/>
                 <Button x:Name="KeyButton" Content="Key" Click="OnKeyClick" DockPanel.Dock="Right"
                         Margin="0" ToolTip="How differences are shown."/>

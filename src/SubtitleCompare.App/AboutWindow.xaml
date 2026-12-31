@@ -156,14 +156,6 @@
                        Foreground="{DynamicResource AboutMutedFg}"
                        Visibility="Collapsed"/>
 
-            <TextBlock Margin="0,14,0,0">
-                <Hyperlink x:Name="SaveDebugLink" Click="OnSaveDebugClick">Save debug data…</Hyperlink>
-            </TextBlock>
-            <TextBlock x:Name="DebugPrivacyNote"
-                       Margin="0,4,0,0"
-                       FontSize="12"
-                       TextWrapping="Wrap"
-                       Foreground="{DynamicResource AboutMutedFg}"/>
         </StackPanel>
     </DockPanel>
 </Window>

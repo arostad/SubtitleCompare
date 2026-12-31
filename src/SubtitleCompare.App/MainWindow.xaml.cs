@@ -1,4 +1,3 @@
-using AppThemeMode = SubtitleCompare.Core.Ui.ThemeMode;
 using SubtitleCompare.Core.Releases;
 using System.IO;
 using System.Windows;
@@ -63,7 +62,6 @@ public partial class MainWindow : Window
             box.DisplayMemberPath = nameof(TrackChoice.Label);
 
         Theme.Changed += OnThemeChanged;
-        RefreshThemeToggle();
         Loaded += OnWindowLoaded;
 
         var args = Environment.GetCommandLineArgs();
@@ -102,26 +100,16 @@ public partial class MainWindow : Window
     private void OnThemeChanged(object? sender, EventArgs e)
     {
         Theme.ApplyCaption(this);
-        RefreshThemeToggle();
         if (_compareModel is { Rows.Count: > 0 } model)
             PaintCompare(model);
         else if (_rows.Count > 0)
             RebuildCompare();
     }
 
-    private void OnThemeToggleClick(object sender, RoutedEventArgs e) => Theme.Cycle();
-
-    private void RefreshThemeToggle()
+    private void OnSettingsClick(object sender, RoutedEventArgs e)
     {
-        var label = Theme.Mode switch
-        {
-            AppThemeMode.Light => "Light",
-            AppThemeMode.Auto => "Auto",
-            _ => "Dark",
-        };
-        var next = ThemePreference.Cycle(Theme.Mode);
-        ThemeToggleButton.Content = $"Theme: {label}";
-        ThemeToggleButton.ToolTip = $"Theme: {label} — click to switch to {next}";
+        var settings = new SettingsWindow { Owner = this };
+        settings.ShowDialog();
     }
 
     private void OnWindowClosed(object sender, EventArgs e)
