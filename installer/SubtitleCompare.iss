@@ -204,7 +204,7 @@ end;
 
 function UpdateSettingPath: String;
 begin
-  Result := ExpandConstant('{localappdata}{#DataDirName}check-updates-at-launch.txt');
+  Result := ExpandConstant('{localappdata}\{#DataDirName}\check-updates-at-launch.txt');
 end;
 
 function LoadSavedCheckUpdates(var Exists: Boolean): Boolean;
