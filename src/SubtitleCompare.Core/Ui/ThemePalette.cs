@@ -118,7 +118,7 @@ public static class ThemePalette
         colors["NoCueHatch"] = light ? "#D4D4D4" : "#3E3E3E";
         // Base color under the hatch; Theme.Apply replaces this with the hatch DrawingBrush.
         colors["NoCueHatchBrush"] = colors["NoCueBg"];
-        colors["NoCueFg"] = light ? "#767676" : "#9A9A9A";
+        colors["NoCueFg"] = light ? "#6E6E6E" : "#9A9A9A";
         // Overview ruler beside the scrollbar.
         colors["RulerBg"] = light ? "#F0F0F0" : "#242424";
         colors["RulerGap"] = light ? "#8A8A8A" : "#A0A0A0";

@@ -42,7 +42,7 @@ public class DiffHighlightColorTests
 
         // Dim gray text: readable, but quieter than the normal subtitle text.
         var text = Contrast(p["NoCueFg"], p["NoCueBg"]);
-        Assert.True(text >= 3.0, "NoCueFg on NoCueBg = " + text);
+        Assert.True(text >= 4.5, "NoCueFg on NoCueBg = " + text);
         Assert.True(text < Contrast(p["EqualFg"], p["RowBg"]), "no-cue text should be dimmer than subtitle text");
 
         Assert.False(p.ContainsKey("MissingBg"));

@@ -11,7 +11,7 @@
                 <Setter.Value>
                     <ControlTemplate>
                         <Rectangle Margin="-2"
-                                   RadiusX="3" RadiusY="3"
+                                   RadiusX="0" RadiusY="0"
                                    Stroke="{DynamicResource FocusRing}"
                                    StrokeThickness="1.5"
                                    SnapsToDevicePixels="True"/>

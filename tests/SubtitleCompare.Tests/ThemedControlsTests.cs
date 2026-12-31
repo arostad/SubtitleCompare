@@ -109,7 +109,8 @@ public class ThemedControlsTests
         var ring = focus!.Descendants(P + "Rectangle").Single();
         Assert.Equal("{DynamicResource FocusRing}", (string?)ring.Attribute("Stroke"));
         Assert.Null(ring.Attribute("StrokeDashArray"));
-        Assert.NotNull(ring.Attribute("RadiusX"));
+        Assert.Equal("0", (string?)ring.Attribute("RadiusX"));
+        Assert.Equal("0", (string?)ring.Attribute("RadiusY"));
     }
 
     [Fact]
