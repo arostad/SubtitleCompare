@@ -100,13 +100,13 @@ public class DiffHighlightColorTests
     {
         var dir = AppDir();
         var key = File.ReadAllText(Path.Combine(dir, "KeyWindow.xaml"));
-        Assert.Contains("No cue — hatched row: this track has nothing at that time", key);
+        Assert.Contains(" this track has nothing at that time.", key);
         Assert.DoesNotContain("red row", key);
         Assert.DoesNotContain("MissingBg", key);
 
         var readme = File.ReadAllText(Path.Combine(dir, "..", "..", "README.md"));
-        Assert.Contains("a missing cue shows a hatched “no cue” placeholder", readme);
-        Assert.Contains("and the hatched no-cue placeholder.", readme);
+        Assert.Contains("a hatched “no cue” placeholder means this track has nothing at that time", readme);
+        Assert.Contains("the hatched no-cue placeholder, the scrollbar strip and the shortcuts.", readme);
         Assert.DoesNotContain("red “no cue”", readme);
         Assert.DoesNotContain("red no-cue", readme);
     }
