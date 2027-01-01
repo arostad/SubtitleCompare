@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using SubtitleCompare.Core.Ocr;
 using SubtitleCompare.Core.Pgs;
 
@@ -21,6 +20,7 @@ public class OcrCueBuilderTests
         Assert.Equal(4, OcrCueBuilder.WorkerCount(8, 8));
         Assert.Equal(4, OcrCueBuilder.WorkerCount(800, 16));
         Assert.Equal(2, OcrCueBuilder.WorkerCount(800, 2));
+        Assert.Equal(3, OcrCueBuilder.WorkerCount(800, 3));
     }
 
     [Fact]
@@ -38,27 +38,10 @@ public class OcrCueBuilderTests
             parallel.Cues.Select(c => (c.Index, c.Start, c.End, c.Text)));
     }
 
-    [Fact]
-    public void Parallel_build_runs_recognize_on_more_than_one_thread()
-    {
-        var presentations = OpaqueCues(16);
-        var threads = new ConcurrentDictionary<int, byte>();
-        string Recognize(BinaryImage _)
-        {
-            threads.TryAdd(Environment.CurrentManagedThreadId, 0);
-            Thread.Sleep(20);
-            return "  hello   there ";
-        }
-
-        var parsed = OcrCueBuilder.Build(presentations, Recognize, maxDegreeOfParallelism: 4);
-        Assert.Equal(16, parsed.Cues.Count);
-        Assert.All(parsed.Cues, c => Assert.Equal("hello there", c.Text));
-        Assert.Equal(Enumerable.Range(1, 16), parsed.Cues.Select(c => c.Index));
-        Assert.True(threads.Count >= 2, $"expected parallel workers, saw {threads.Count} thread(s)");
-    }
-
-    [Fact]
-    public void Parallel_ocr_overlaps_cues_and_preserves_order_on_enough_cues()
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void Parallel_ocr_overlaps_cues_and_preserves_order_on_enough_cues(int workers)
     {
         const int count = 24;
         var presentations = new PgsPresentation[count];
@@ -80,11 +63,11 @@ public class OcrCueBuilderTests
         var serial = OcrCueBuilder.Build(presentations, serialEngine.Recognize, maxDegreeOfParallelism: 1);
 
         var parallelEngine = new ConcurrencyEngine(forceOverlap: true);
-        var parallel = OcrCueBuilder.Build(presentations, parallelEngine.Recognize, maxDegreeOfParallelism: 4);
+        var parallel = OcrCueBuilder.Build(presentations, parallelEngine.Recognize, maxDegreeOfParallelism: workers);
 
         Assert.Equal(1, serialEngine.MaxConcurrent);
         Assert.False(parallelEngine.TimedOut, "OCR calls did not overlap: a call waited for another concurrent call and it never arrived.");
-        Assert.InRange(parallelEngine.MaxConcurrent, 2, OcrCueBuilder.MaxWorkers);
+        Assert.InRange(parallelEngine.MaxConcurrent, 2, workers);
         Assert.True(parallelEngine.CompletedAnotherCueBeforeFirst,
             "expected another cue to finish before the first cue returned");
         Assert.Equal(count, serialEngine.Calls);
@@ -128,7 +111,7 @@ public class OcrCueBuilderTests
                 {
                     // The timeout only stops a regression to serial OCR from hanging the test run.
                     if (!WaitOrFail(_overlapped))
-                        return $"cue {index + 1}";
+                        return RawText(index);
                     if (index == 0)
                     {
                         // Finish the first cue after another cue, so output order can't come from completion order.
@@ -140,7 +123,7 @@ public class OcrCueBuilderTests
                         _otherCompleted.Set();
                     }
                 }
-                return $"cue {index + 1}";
+                return RawText(index);
             }
             finally
             {
@@ -148,6 +131,9 @@ public class OcrCueBuilderTests
                     _active--;
             }
         }
+
+        // Extra whitespace must be trimmed and collapsed in the resulting cue.
+        private static string RawText(int index) => $"  cue    {index + 1} ";
 
         private bool WaitOrFail(ManualResetEventSlim signal)
         {
